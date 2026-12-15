@@ -2,6 +2,15 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [2.17.0] – 2026-12-15
+
+### Pridané
+- Správcovská karta **Diagnostika**. Porovnáva povelovú, cieľovú a skutočnú frekvenciu kompresora a jeho prúd za 24 hodín. Zobrazuje aj čerpadlo, dohrev, odmrazovanie a ďalšie dostupné údaje NASA.
+- Firmvér M5Stack sprístupňuje ďalšie NASA správy iba na čítanie. Patria sem fáza odmrazovania, druhý ventilátor, expanzný ventil, nízky tlak a voliteľné údaje o príkone, spotrebe, teple a prietoku. Energetické údaje NASA sa zobrazujú oddelene od existujúcej spotreby a COP.
+
+### Opravené
+- Ak chybový kód chýba alebo je zastaraný, Prehľad zobrazí „bez údaja“.
+
 ## [2.16.0] – 2026-11-23
 
 ### Pridané

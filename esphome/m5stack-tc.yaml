@@ -1,10 +1,10 @@
-# Overená konfigurácia ESPHome mosta (M5Stack Atom + RS485 na NASA zbernici) z referenčnej inštalácie
+# Overená konfigurácia ESPHome mosta (M5Stack Atom + RS485 na NASA zbernici) pre referenčnú inštaláciu
 # Samsung EHS Split AE120JXEDGH + hydrobox AE160JNYDGH (gen. J, 2018). Názvy entít zodpovedajú predvolenému profilu.
 # Heslá a kľúče sú v secrets.yaml (!secret), entity Home Assistant a IP sú v substitúciách (prepis v lokálnom obale, súbor needitujte).
 
 substitutions:
   # verzia firmvéru: web ju porovná s FW_MIN v app.py; pri zmene konfigurácie, ktorú web potrebuje, ju zvýš
-  fw_verzia: "2.16.0"
+  fw_verzia: "2.17.0"
   # --- Nastavenia inštalácie: tento súbor needitujte, hodnoty prepíšte v lokálnom obale
   # m5stack-tc.local.yaml (vzor: m5stack-tc.local.example.yaml). Tu sú predvolené hodnoty.
   esp_ip: 192.168.1.199   # IP adresa ESP vo vašej sieti (ESP_URL v config.env)
@@ -1440,6 +1440,15 @@ binary_sensor:
       sorting_group_id: g_diag
       sorting_weight: 0.1
 
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Kompresor (NASA)"
+    message: 0x8010
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 0.15
+
   # ON = vnútorná jednotka žiada teplo (termostat zopnutý)
   - platform: samsung_nasa
     nasa_device_id: indoor_unit
@@ -1753,9 +1762,132 @@ sensor:
     entity_category: diagnostic
     message: 0x8235
 
-  # --- Doplnené 10. 11. 2026: otáčky obehového čerpadla (iba čítanie) ---
-  # Prietok 0x42E9, vyrobené teplo 0x4427 a merač spotreby 0x8414 jednotka gen. J (2018) neposiela - odstránené.
-  # Ak jednotka (gen. J, 2018) niektorú správu neposiela, senzor ostane "unknown".
+  # Voliteľné údaje NASA len na čítanie. Podpora sa líši podľa jednotky a firmvéru.
+  # Nenahrádzajú doterajšie zdroje údajov pre spotrebu a COP. Nepodporované správy zostanú bez hodnoty.
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Fáza odmrazovania (NASA)"
+    message: 0x8061
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 10
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Hodiny kompresora (NASA)"
+    message: 0x8405
+    entity_category: diagnostic
+    unit_of_measurement: "h"
+    accuracy_decimals: 0
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 11
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Otáčky druhého ventilátora"
+    message: 0x823E
+    entity_category: diagnostic
+    unit_of_measurement: "rpm"
+    accuracy_decimals: 0
+    state_class: measurement
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 12
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Poloha hlavného expanzného ventilu"
+    message: 0x8229
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    state_class: measurement
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 13
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Nízky tlak"
+    message: 0x8208
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 14
+
+  - platform: samsung_nasa
+    nasa_device_id: indoor_unit
+    name: "Prietok vody (NASA)"
+    message: 0x42E9
+    entity_category: diagnostic
+    filters:
+      - lambda: |-
+          return (x >= 0.0f && x <= 100.0f) ? x : NAN;
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 15
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Príkon vonkajšej jednotky (NASA)"
+    message: 0x8411
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 16
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Spotreba vonkajšej jednotky celkom (NASA)"
+    message: 0x8412
+    entity_category: diagnostic
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 17
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Príkon vonkajších modulov spolu (NASA)"
+    message: 0x8413
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 18
+
+  - platform: samsung_nasa
+    nasa_device_id: outdoor_unit
+    name: "Spotreba vonkajších modulov celkom (NASA)"
+    message: 0x8414
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 19
+
+  - platform: samsung_nasa
+    nasa_device_id: indoor_unit
+    name: "Tepelný výkon (NASA)"
+    message: 0x4426
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 20
+
+  - platform: samsung_nasa
+    nasa_device_id: indoor_unit
+    name: "Vyrobené teplo celkom (NASA)"
+    message: 0x4427
+    entity_category: diagnostic
+    web_server:
+      sorting_group_id: g_diag
+      sorting_weight: 21
+
   - platform: samsung_nasa
     nasa_device_id: indoor_unit
     name: "Otáčky obehového čerpadla (PWM)"

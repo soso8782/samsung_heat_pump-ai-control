@@ -3,7 +3,7 @@
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
 import profil
 import i18n
-import asistent, utlm
+import asistent, diagnostika, utlm
 from i18n import tr, tn
 from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -1922,6 +1922,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(403, {"error": tr("srv.app.no_perm", lang)})
             if u.path == "/api/status":
                 return self.send(200, status(cfg, role, email, lang))
+            if u.path == "/api/diagnostika":
+                return self.send(200, diagnostika.read(cfg))
             if u.path == "/api/utlm":
                 ca = adb(cfg)
                 try:

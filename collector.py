@@ -51,6 +51,12 @@ DB = os.environ.get("TC_DB", "/opt/tc-monitor/tc.db")
 SAMPLE_S = int(os.environ.get("TC_SAMPLE_S", "60"))
 END = float(os.environ.get("TC_END", "0"))  # unix čas konca zberu, 0 = bez konca
 
+try:
+    from diagnostika import BINARY_NAMES
+except ImportError:  # samostatne spustený zberač
+    BINARY_NAMES = frozenset()
+
+
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 LOG_KEEP = re.compile(r"\[(izba|tarifa)[:\]]|\]\[E\]\[|\]\[W\]\[(izba|tarifa|api)")
 LOG_SKIP = re.compile(r"Packet exceeds size limits|node-red")
@@ -196,7 +202,8 @@ def sampler():
             continue
         with lock:
             rows = [(ts, n, float(v)) for n, (dom, v, _) in state.items()
-                    if dom in ("sensor", "number") and isinstance(v, (int, float)) and v == v]
+                    if (dom in ("sensor", "number") or (dom == "binary_sensor" and n in BINARY_NAMES))
+                    and isinstance(v, (int, float)) and v == v]
         if rows:
             c.executemany("INSERT INTO samples VALUES(?,?,?)", rows)
             c.execute("INSERT OR REPLACE INTO meta VALUES('last_sample',?)", (str(ts),))

@@ -91,6 +91,12 @@ a{color:var(--copper-ink);text-decoration:none}a:hover{text-decoration:underline
 .tbadge.dot{min-width:8px;width:8px;height:8px;padding:0;background:var(--crit)}
 .spacer{flex:1}
 .tab{display:grid;gap:22px;align-content:start;min-width:0}
+.diag-grid{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.diag-charts{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.diag-charts h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.diag-charts svg{display:block;width:100%;height:auto}
+@media (max-width:740px){.diag-charts{grid-template-columns:minmax(0,1fr)}}
+
 .sys{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
 .dot.ok{background:var(--good);box-shadow:0 0 0 4px var(--good-bg)}.dot.bad{background:var(--crit);box-shadow:0 0 0 4px var(--crit-bg)}
@@ -643,6 +649,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     <a role="tab" id="tabl-tuv" href="#tuv" aria-controls="tab-tuv" aria-selected="false"><span class="tl" data-l="TÚV" data-i18n="nav.tuv">TÚV</span></a>
     <a class="adm" role="tab" id="tabl-den"href="#den" aria-controls="tab-den" aria-selected="false"><span class="tl" data-l="Deň" data-i18n="nav.den">Deň</span></a>
     <a class="adm" role="tab" id="tabl-statistiky" href="#statistiky" aria-controls="tab-statistiky" aria-selected="false"><span class="tl" data-l="Štatistiky" data-i18n="nav.statistiky">Štatistiky</span></a>
+    <a class="adm" role="tab" id="tabl-diagnostika" href="#diagnostika" aria-controls="tab-diagnostika" aria-selected="false"><span class="tl" data-l="Diagnostika" data-i18n="nav.diagnostika">Diagnostika</span></a>
     <a class="adm" role="tab" id="tabl-cidla" href="#cidla" aria-controls="tab-cidla" aria-selected="false"><span class="tl" data-l="Čidlá" data-i18n="nav.cidla">Čidlá</span><span class="tbadge" id="bd-cidla" hidden></span></a>
     <a class="adm" role="tab" id="tabl-analyzy" href="#analyzy" aria-controls="tab-analyzy" aria-selected="false"><span class="tl" data-l="Analýzy" data-i18n="nav.analyzy">Analýzy</span><span class="tbadge" id="bd-analyzy" hidden title="Beží porovnávací test" data-i18n-attr="title:nav.ab_bezi">A/B</span></a>
     <a class="adm" role="tab" id="tabl-nastavenia" href="#nastavenia" aria-controls="tab-nastavenia" aria-selected="false"><span class="tl" data-l="Nastavenia" data-i18n="nav.nastavenia">Nastavenia</span></a>
@@ -908,6 +915,27 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-statistiky" role="tabpanel" aria-labelledby="tabl-statistiky" hidden><div class="st-boot" id="st-boot" data-i18n="nav.stats_boot">Načítavam štatistiky…</div></div>
+
+  <div class="tab" id="tab-diagnostika" role="tabpanel" aria-labelledby="tabl-diagnostika" hidden>
+    <section class="panel pad">
+      <div class="head"><h2 data-i18n="diag.kompresor_graf">Kompresor za posledných 24 hodín</h2><span class="sub" id="diag-cas" role="status" data-i18n="spolocne.nacitavam">Načítavam…</span></div>
+      <div class="stats diag-grid" id="diag-merania"></div>
+      <div class="diag-charts">
+        <div><h3 data-i18n="diag.hz_graf">Frekvencie (Hz)</h3><div id="diag-hz"></div></div>
+        <div><h3 data-i18n="diag.prud_graf">Prúd (A)</h3><div id="diag-prud"></div></div>
+      </div>
+    </section>
+    <section class="panel pad">
+      <div class="head"><h2 data-i18n="diag.prevadzka">Prevádzkové údaje</h2></div>
+      <div class="stats diag-grid" id="diag-stavy"></div>
+      <div class="stats diag-grid" id="diag-detail"></div>
+    </section>
+    <section class="panel pad">
+      <div class="head"><h2 data-i18n="diag.energia">Energetické údaje z NASA</h2></div>
+      <p class="sub" data-i18n="diag.energia_info">Dostupnosť závisí od jednotky a firmvéru. Tieto údaje sa zobrazujú samostatne od odhadu spotreby a COP.</p>
+      <div class="stats diag-grid" id="diag-energia"></div>
+    </section>
+  </div>
 
   <div class="tab" id="tab-cidla" role="tabpanel" aria-labelledby="tabl-cidla" hidden>
   <section class="panel pad">
@@ -1401,7 +1429,7 @@ function applyRole(role, email) {
 $("#monlink").href = location.protocol + "//" + location.hostname + ":8099/";
 
 /* záložky: hash routing, lenivé načítanie, kreslenie len do viditeľnej záložky */
-const TABS = ["prehlad", "spotreba", "izby", "tuv", "den", "statistiky", "cidla", "analyzy", "nastavenia"];
+const TABS = ["prehlad", "spotreba", "izby", "tuv", "den", "statistiky", "diagnostika", "cidla", "analyzy", "nastavenia"];
 const USER_TABS = ["prehlad", "spotreba", "izby", "tuv"];   /* záložky pre rolu user */
 /* staré kotvy: [záložka, element na doskrolovanie, podzáložka čidiel] */
 const LEGACY = {spravy: ["prehlad", "#chatpanel"], zasahy: ["prehlad", "#ivpanel"], okna: ["cidla", null, "okna"], teploty: ["cidla", null, "teploty"],
@@ -1435,6 +1463,7 @@ function activate(id) {
   else if (id === "tuv") renderTuv(statusData || {});
   else if (id === "den") { if (dayData) drawCharts(); if (!dayData) loadDay().catch(() => {}); else if (dayStale) loadDay(true).catch(() => {}); if (first) loadHistory().catch(() => {}); }
   else if (id === "statistiky") loadStatsUI();
+  else if (id === "diagnostika") { if (diagData) renderDiagnostika(diagData); loadDiagnostika(); }
   else if (id === "cidla") { sRender(sSub, true); loadContacts(first).catch(() => {}); loadTemps(first).catch(() => {}); }
   else if (id === "analyzy") { loadAbtest().catch(() => {}); if (first) { loadReports().catch(() => {}); loadHistory().catch(() => {}); } }
   else if (id === "nastavenia") { if (!first) pushRefresh().catch(() => {}); loadTargets().catch(() => {}); loadProfil(false).catch(() => {}); loadUsers().catch(() => {}); loadMqtt().catch(() => {}); if (!modelList.length) loadModels().catch(() => {}); }
@@ -1465,10 +1494,83 @@ function touchDay(any) { if (!any && curDay !== todayStr()) return; dayStale = t
 /* periodické obnovenie len pre viditeľnú záložku (status sa obnovuje vždy) */
 function refreshTab(slow) {
   const q = p => p.catch(() => {});
-  if (!slow) { if (curTab === "cidla") { q(loadContacts()); q(loadTemps()); } else if (curTab === "analyzy") q(loadAbtest()); }
+  if (!slow) { if (curTab === "cidla") { q(loadContacts()); q(loadTemps()); } else if (curTab === "analyzy") q(loadAbtest()); else if (curTab === "diagnostika") q(loadDiagnostika()); }
   else if (curTab === "den") { if (curDay === todayStr() && openHour === null) q(loadDay(true)); q(loadHistory()); }
   else if (curTab === "prehlad") { if (!isUser()) q(loadInterventions()); if (!$("#chattext").disabled && !$("#chattext").value) q(loadMessages()); }
   else if (curTab === "analyzy") { q(loadHistory()); q(loadReports()); }
+}
+
+/* Diagnostika: ESP dáta iba na čítanie, posledná minútová vzorka a vývoj kompresora za 24 h. */
+const DIAG_PRIMARY = [["frekvencia", "Hz", 0], ["povel", "Hz", 0], ["ciel", "Hz", 0], ["prud", "A", 1]];
+const DIAG_STATES = ["kompresor", "obeh", "odmraz", "dohrev_kur", "dohrev_tuv"];
+const DIAG_DETAIL = [["pwm", "%", 0], ["hodiny", "h", 0], ["faza", "", 0], ["ventilator1", "rpm", 0],
+  ["ventilator2", "rpm", 0], ["eev", "", 0], ["vysoky_tlak", "kPa", 0], ["nizky_tlak", "kPa", 0],
+  ["vytlak", "°C", 1], ["vymennik", "°C", 1], ["prietok", "l/min", 1]];
+const DIAG_ENERGY = [["prikon_jednotky", "W", 0], ["spotreba_jednotky", "kWh", 2],
+  ["prikon_spolu", "W", 0], ["spotreba_spolu", "kWh", 2], ["tepelny_vykon", "W", 0], ["vyrobene_teplo", "kWh", 2]];
+const DIAG_COLORS = {frekvencia: "var(--copper)", povel: "var(--s1)", ciel: "var(--s3)", prud: "var(--s7)"};
+let diagData = null, diagRequest = 0;
+
+function drawDiagChart(id, keys, unit, data) {
+  const box = $(id), series = keys.map(key => ({key, points: data.graf[key] || []})).filter(s => s.points.length);
+  if (!series.length) { box.innerHTML = `<p class="empty">${t("diag.bez_historie")}</p>`; return; }
+  const w = Math.max(220, box.clientWidth), h = 168, left = 44, right = w - 12, top = 8, bottom = h - 23;
+  const max = Math.max(...series.flatMap(s => s.points.map(p => p[1])));
+  const step = [0.5, 1, 2, 5, 10, 20, 50, 100].find(v => max <= v * 4) || 100;
+  const hi = Math.max(step, Math.ceil(max / step) * step);
+  const x = ts => left + (ts - data.od) / Math.max(1, data.do - data.od) * (right - left);
+  const y = v => bottom - v / hi * (bottom - top);
+  let grid = "";
+  for (let v = 0; v <= hi; v += step) {
+    const yy = y(v).toFixed(1);
+    grid += `<line class="cg" x1="${left}" x2="${right}" y1="${yy}" y2="${yy}"/><text class="cx" x="${left - 6}" y="${Number(yy) + 4}" text-anchor="end">${f(v, step < 1 ? 1 : 0)}</text>`;
+  }
+  for (const [ts, label] of chartXTicks(data.od, data.do, 1, w)) {
+    const xx = x(ts).toFixed(1), anchor = xx < left + 18 ? "start" : (xx > right - 18 ? "end" : "middle");
+    grid += `<line class="cg" x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}"/><text class="cx" x="${xx}" y="${h - 5}" text-anchor="${anchor}">${esc(label)}</text>`;
+  }
+  const gap = data.krok * 2;
+  const lines = series.map(({key, points}) => {
+    const color = DIAG_COLORS[key];
+    const dots = points.map(([ts, v], i) => {
+      if ((i && ts - points[i - 1][0] <= gap) || (i + 1 < points.length && points[i + 1][0] - ts <= gap)) return "";
+      return `<circle cx="${x(ts).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2" fill="${color}"/>`;
+    }).join("");
+    return `<path data-seria="${key}" d="${chartLine(points, x, y, gap)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+  }).join("");
+  const legend = series.map(({key}) => `<span><i style="background:${DIAG_COLORS[key]}"></i>${t("diag." + key)}</span>`).join("");
+  box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(t("diag.graf_aria", {unit}))}">${grid}${lines}</svg><div class="crl">${legend}</div>`;
+}
+function renderDiagnostika(data) {
+  const v = data.hodnoty;
+  const metric = ([key, unit, digits]) => {
+    const value = v[key];
+    if (key === "faza" && Number.isInteger(value) && value >= 0 && value <= 7) {
+      return stat(t("diag.faza"), f(value, 0), "", t("diag.faza_" + value));
+    }
+    return stat(t("diag." + key), value == null ? "–" : f(value, digits), value == null ? "" : unit);
+  };
+  $("#diag-cas").textContent = data.vzorka == null ? t("diag.bez_vzorky") : t("diag.vzorka", {cas: hm(data.vzorka)});
+  $("#diag-merania").innerHTML = DIAG_PRIMARY.map(metric).join("");
+  $("#diag-stavy").innerHTML = DIAG_STATES.map(key => stat(t("diag." + key), v[key] == null ? "–" : t(v[key] ? "diag.on" : "diag.off"))).join("");
+  $("#diag-detail").innerHTML = DIAG_DETAIL.map(metric).join("");
+  $("#diag-energia").innerHTML = DIAG_ENERGY.map(metric).join("");
+  drawDiagChart("#diag-hz", ["frekvencia", "povel", "ciel"], "Hz", data);
+  drawDiagChart("#diag-prud", ["prud"], "A", data);
+}
+async function loadDiagnostika() {
+  const request = ++diagRequest;
+  let data;
+  try { data = await api("api/diagnostika"); } catch (e) { if (e.auth) return; }
+  if (request !== diagRequest || !authed || curTab !== "diagnostika") return;
+  if (!data || data.error) {
+    diagData = null;
+    renderDiagnostika({hodnoty: {}, graf: {}});
+    $("#diag-cas").textContent = t("diag.chyba");
+    return;
+  }
+  diagData = data;
+  renderDiagnostika(data);
 }
 
 /* záložka Spotreba (SPEC_spotreba): výber obdobia, dlaždice, graf a tabuľky po dňoch; dáta z api/spotreba */
@@ -2381,6 +2483,14 @@ function chartXTicks(t0, t1, days, W) {
     for (; d.getTime() / 1000 <= t1; d.setDate(d.getDate() + sd)) { const t = d.getTime() / 1000; out.push([t, d.toLocaleDateString(LOCALE, {weekday: "short"}) + " " + dmShort(t)]); } }
   return out;
 }
+function chartLine(points, xAt, yAt, gap) {
+  return points.map(([ts, value], i) => {
+    const xy = `${xAt(ts).toFixed(1)} ${yAt(value).toFixed(1)}`;
+    if (i && ts - points[i - 1][0] <= gap) return "L" + xy;
+    const next = points[i + 1];
+    return "M" + xy + (!next || next[0] - ts > gap ? "h.01" : "");
+  }).join("");
+}
 function chartDraw(id) {
   const st = CHT[id]; if (!st) return; const plot = st.box.querySelector(".cplot"), sb = st.box.querySelector(".cstats"), d = st.data;
   if (st.err) { plot.innerHTML = `<div class="cmsg"><span>${t("izby.graf_chyba")}</span><button type="button" class="btn sm" data-cretry>${t("izby.skusit_znova")}</button></div>`; sb.innerHTML = ""; return; }
@@ -2398,9 +2508,7 @@ function chartDraw(id) {
   for (let v = y0; v <= y1 + 1e-9; v += step) g += `<line class="cg" x1="${L}" x2="${W - R}" y1="${r1(Y(v))}" y2="${r1(Y(v))}"/><text class="cx" x="${L - 6}" y="${r1(Y(v) + 4)}" text-anchor="end">${f(v, dec)}</text>`;
   for (const [t, lab] of chartXTicks(t0, t1, days, W)) { const x = X(t), an = x < L + 22 ? "start" : (x > W - R - 22 ? "end" : "middle");
     g += `<line class="cg" x1="${r1(x)}" x2="${r1(x)}" y1="${T}" y2="${T + ph}"/><text class="cx" x="${r1(x)}" y="${H - 6}" text-anchor="${an}">${esc(lab)}</text>`; }
-  const gap = (d.bin_s || 900) * 3.5; let line = "", prev = null;
-  pts.forEach(([t, v], i) => { const x = r1(X(t)), y = r1(Y(v));
-    if (prev === null || t - prev > gap) { line += `M${x} ${y}`; const nx = pts[i + 1]; if (!nx || nx[0] - t > gap) line += "h.01"; } else line += `L${x} ${y}`; prev = t; });
+  const line = chartLine(pts, X, Y, (d.bin_s || 900) * 3.5);
   let tp = ""; tg.forEach(([t, v], i) => { const x = r1(X(Math.max(t, t0))); tp += i ? `H${x}V${r1(Y(v))}` : `M${x} ${r1(Y(v))}`; });
   const lastT = pts[pts.length - 1][0]; if (tg.length && lastT > tg[tg.length - 1][0]) tp += `H${r1(X(lastT))}`;
   /* prepnutia riadiacej izby: pás pri spodku grafu (podľa čidla), zvislé značky s popisom „Riadiaca: <možnosť>“ a legenda */
@@ -2687,14 +2795,17 @@ async function loadStatus() {
   $("#sysdot").className = "dot " + (fresh ? "ok" : "bad"); $("#sysdot").title = fresh ? t("top.data_cerstve") : (age == null ? t("top.zberac_nedostupny") : t("top.data_stare", {n: Math.round(age / 60)}));
   $("#systext").innerHTML = `<span>${fresh ? t("top.data_cerstve") : (age == null ? t("top.zberac_nedostupny") : t("top.data_stare", {n: Math.round(age / 60)}))}</span><span> · ${new Date(s.now * 1000).toLocaleTimeString(LOCALE, {hour: "2-digit", minute: "2-digit"})}</span>`;
   renderHero(s); renderRooms(s);
-  const err = g("Chybový kód TČ"), lv = s.live && typeof s.live === "object" ? s.live : null, cal = !!lv && lv.kwh_zdroj === "kalibrovany";
+  const rawErr = num(g("Chybový kód TČ"));
+  const err = fresh && Number.isInteger(rawErr) && rawErr >= 0 && rawErr < 65535 ? rawErr : null;
+  const lv = s.live && typeof s.live === "object" ? s.live : null, cal = !!lv && lv.kwh_zdroj === "kalibrovany";
   $("#stats").innerHTML = [stat(t("prehlad.t_voda_vystup"), f(g("Výstupná teplota vody (Tw2)")), "°C", t("prehlad.ciel_c", {c: f(g("Cieľová ekvitermická voda (WL)"))})),
     stat(t("prehlad.t_delta"), f(g("Delta T vykurovacej vody")), "°C", t("prehlad.t_bezne")), stat(t("prehlad.t_kompresor"), f(g("Frekvencia kompresora"), 0), "Hz", t("prehlad.t_obeh", {v: f(g("Otáčky obehového čerpadla (PWM)"), 0)})),
     stat(t("spolocne.kind_krivka"), f(g("FSV 2031 WL2 voda pri najchladnejšom"), 0) + " / " + f(g("FSV 2032 WL2 voda pri najteplejšom"), 0), "°C", t("prehlad.t_posun", {v: f(g("Posun ekvitermickej krivky"))})),
     ...(tuvOn() ? [stat(t("tuv.bojler"), f(g(TUV_V)), "°C")] : []),
     stat(t("prehlad.t_spotreba_dnes"), f(cal && lv.kwh_day != null ? lv.kwh_day : g("Denná spotreba TČ"), 1), "kWh", cal ? t("prehlad.t_kalibrovane") : t("prehlad.t_odhad_prud")),
     ...(lv ? [stat(t("prehlad.t_cop_teraz"), f(lv.cop_now, 2), "", t("prehlad.t_cop_den", {a: f(lv.cop_day, 2), b: f(lv.p_th_kw, 1)}))] : []),
-    stat(t("prehlad.t_chyb_kod"), err ? `<span class="flag">${f(err, 0)}</span>` : "0", "", err ? t("prehlad.t_skontroluj") : t("prehlad.t_bez_chyby"))].join("");
+    stat(t("prehlad.t_chyb_kod"), err > 0 ? `<span class="flag">${f(err, 0)}</span>` : f(err, 0), "",
+      t(err == null ? "spolocne.bez_udaja" : (err === 0 ? "prehlad.t_bez_chyby" : "prehlad.t_skontroluj")))].join("");
   if (s.first_day) $("#date").min = s.first_day;
   $("#date").max = todayStr();
 }

@@ -43,6 +43,11 @@ SEED = textwrap.dedent('''
             b = base.get(key, 21.0 if key in stats.ROOM_KEYS else 1.0)
             on = (key not in ("freq", "prikon", "tw2")) or (i // 12) % 3 != 0
             rows.append((ts, ent, b + 2.0 * ph if on else (0.0 if key in ("freq", "prikon") else b)))
+    latest = int(time.time())
+    rows += [(latest, stats.TC["freq"], 41), (latest, "Povelová frekvencia kompresora", 43),
+             (latest, "Cieľová frekvencia kompresora", 42), (latest, "Prúd kompresora (CT1)", 2.4),
+             (latest, "Obehové čerpadlo", 1)]
+    c.execute("INSERT OR REPLACE INTO meta VALUES('last_sample', ?)", (str(latest),))
     c.executemany("INSERT INTO samples VALUES(?,?,?)", rows)
     c.commit(); c.close()
     stats.catch_up(cfg)

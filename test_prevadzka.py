@@ -65,6 +65,33 @@ class Prevadzka(_Db):
         self.assertEqual(app.prevadzka({"TC_DB": os.path.join(self.d, "nie.db")}, NOW), {"rezim": None, "od": None})
 
 
+class Diagnostika(_Db):
+    def test_platne_hodnoty_a_nedostupne_udaje(self):
+        last = NOW - 30
+        self.put([34, 36, 65535], last=last)
+        with sqlite3.connect(self.db) as c:
+            c.executemany("INSERT INTO samples VALUES(?,?,?)", [
+                (last, "Povelová frekvencia kompresora", 40),
+                (last, "Prúd kompresora (CT1)", 0),
+                (last, "Odmrazovanie", 0),
+                (last, "Obehové čerpadlo", 1),
+                (last, "Prietok vody (NASA)", 6553.5),
+                (last, "Príkon vonkajšej jednotky (NASA)", 1250),
+                (last - 60, "Otáčky druhého ventilátora", 400),
+            ])
+        out = app.diagnostika.read(self.cfg, NOW)
+        self.assertEqual(out["vzorka"], last)
+        self.assertEqual(out["hodnoty"], {"povel": 40, "prud": 0, "odmraz": False, "obeh": True, "prikon_jednotky": 1250})
+        self.assertEqual(out["graf"]["frekvencia"], [(NOW - 300, 35)])
+
+    def test_stara_vzorka_ostane_len_v_grafe(self):
+        self.put([43], last=NOW - 3600)
+        out = app.diagnostika.read(self.cfg, NOW)
+        self.assertIsNone(out["vzorka"])
+        self.assertEqual(out["hodnoty"], {})
+        self.assertEqual(out["graf"]["frekvencia"], [(NOW - 3600, 43)])
+
+
 class OhrevyTuv(_Db):
     """common.dhw_intervals a minúty TÚV v hour_stats (vstup agenta)."""
 

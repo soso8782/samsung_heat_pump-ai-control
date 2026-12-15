@@ -84,6 +84,10 @@ Nepovinné entity, ktoré v YAML zostanú zakomentované, v profile nechaj práz
 `vonku`, `tw2` (výstup), `tw1` (spiatočka), `freq` (frekvencia kompresora), `wl` (cieľová voda), `posun` (posun krivky),
 `fsv2031`, `fsv2032`. Bez `freq`/`wl`/`posun` sa nezobrazia niektoré grafy a agent nemá z čoho posudzovať krivku – doplň ich.
 
+## Diagnostika NASA
+
+Nová karta správcu **Diagnostika** zobrazí dostupné údaje staršieho firmvéru. Pre nové položky aktualizuj most na `2.17.0`. Pri správe, ktorú jednotka neposiela, zostane pomlčka. Priame energetické údaje NASA a prietok v tejto karte sú oddelené od doterajšieho výpočtu spotreby a COP.
+
 ## Izby
 
 Izbové teploty (pole `esp` v izbách profilu) môžu pochádzať z ľubovoľného zdroja, ktorý ESP vystaví (Zigbee, BLE, entity

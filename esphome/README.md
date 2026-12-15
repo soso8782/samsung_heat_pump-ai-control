@@ -86,6 +86,10 @@ does not find them in the ESP list).
 `vonku` (outdoor), `tw2` (flow), `tw1` (return), `freq` (compressor frequency), `wl` (target water temperature), `posun` (curve offset),
 `fsv2031`, `fsv2032`. Without `freq`/`wl`/`posun` some charts are not shown and the agent has nothing to judge the curve by – add them.
 
+## NASA diagnostics
+
+The admin **Diagnostics** tab displays available readings from older firmware. Update the bridge to `2.17.0` to enable the additional readings. A dash indicates a message the unit has not provided. The NASA energy and water-flow readings in this tab are separate from the existing electricity and COP estimates.
+
 ## Rooms
 
 Room temperatures (the `esp` field of the rooms in the profile) can come from any source the ESP exposes (Zigbee, BLE, entities

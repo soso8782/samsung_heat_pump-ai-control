@@ -44,7 +44,7 @@ with open(os.path.join(REPO, "locales", "sk.json"), encoding="utf-8") as _f:
     I18N_KEYS = {k for k in json.load(_f) if not k.startswith("_")}
 KEY_LIKE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
 
-ADMIN_TABS = ["prehlad", "spotreba", "izby", "tuv", "den", "statistiky", "cidla", "analyzy", "nastavenia"]
+ADMIN_TABS = ["prehlad", "spotreba", "izby", "tuv", "den", "statistiky", "diagnostika", "cidla", "analyzy", "nastavenia"]
 USER_TABS = ["prehlad", "spotreba", "izby", "tuv"]
 STATS_VIEWS = ["den", "porovnanie", "obdobie", "sezona", "poruchy", "zdravie"]
 
@@ -228,11 +228,18 @@ class Prehliadac(unittest.TestCase):
         zber.where = "štart"
         if page.evaluate("document.body.classList.contains('role-user')"):
             zber.add("rola", "admin je zobrazený ako user")
+        fault = page.locator("#stats .stat").last.locator(".v").text_content()
+        self.assertEqual(fault, "–", "Chýbajúci chybový kód nemá vyzerať ako nula")
         for tab in ADMIN_TABS:
             if tab == "statistiky":
                 visit_stats(zber, page)
             else:
                 visit_tab(zber, page, tab)
+        visit_tab(zber, page, "diagnostika")
+        page.wait_for_selector('#diag-hz path[data-seria="povel"]', state="attached", timeout=10000)
+        self.assertTrue(page.locator('#diag-hz svg').is_visible())
+        self.assertEqual(page.locator('#diag-hz path[data-seria]').count(), 3)
+        self.assertEqual(page.locator('#diag-prud path[data-seria="prud"]').count(), 1)
         visit_extras(zber, page)
         self.finish(zber, ctx)
 
@@ -248,6 +255,7 @@ class Prehliadac(unittest.TestCase):
             zber.add("rola", "user nie je zobrazený s role-user")
         for tab in USER_TABS:
             visit_tab(zber, page, tab)
+        self.assertEqual(page.request.get(self.inst.url + "/api/diagnostika").status, 403)
         for tab in set(ADMIN_TABS) - set(USER_TABS):   # admin záložky nesmú byť pre rolu user viditeľné
             if page.locator("#tabl-" + tab).is_visible():
                 zber.add("oprávnenia", "záložka %s je viditeľná pre rolu user" % tab)
