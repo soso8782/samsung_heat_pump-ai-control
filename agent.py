@@ -10,6 +10,7 @@ Režimy (tabuľka state, kľúč mode):  off = nič nerobí, advise = len radí,
 """
 import datetime, json, re, socket, sqlite3, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 import profil
+import diagnostika
 from common import (P, REF_NAME, REF_ROOM, ROOM_NAMES, ROOMS, S, SETTINGS, TARGET_ROOMS, adb, balance, cfg_int, day_bounds, day_summary,
                     dhw_intervals, get_state, get_targets, hour_stats, is_dry, load_cfg, local_midnight, set_state, tcq)
 import abtest, asistent, contacts, dhw, interventions, notify, temps, zdravie, tarifa, utlm
@@ -463,7 +464,7 @@ def room_target_current(cfg):
     except Exception:
         pass
     try:
-        rows = tcq(cfg, "SELECT value FROM samples WHERE entity=? AND value IS NOT NULL ORDER BY ts DESC LIMIT 1", (ROOM_TARGET_ENT,))
+        rows = tcq(cfg, "SELECT value FROM samples WHERE entity=? AND value IS NOT NULL AND ts BETWEEN ? AND ? ORDER BY ts DESC LIMIT 1", (ROOM_TARGET_ENT, int(time.time()) - 179, int(time.time())))
         if rows and 5 <= rows[0][0] <= 40:
             return float(rows[0][0])
     except Exception:
@@ -580,7 +581,7 @@ def user_context(cfg, c, now):
     try:
         names = [S[k] for k in ("vonku",) + tuple(ROOMS) if k in S] + [x for x in (E_CIEL, ROOM_TARGET_ENT) if x]
         ls = tcq(cfg, "SELECT max(ts) FROM samples")[0][0]
-        if ls:
+        if ls and 0 <= now - ls < 180:
             rows = tcq(cfg, "SELECT entity, value FROM samples WHERE ts=? AND entity IN (%s)" % ",".join("?" * len(names)), (ls, *names))
             cur = dict(rows)
     except Exception:
@@ -2084,6 +2085,8 @@ def watchdog_tick(cfg, c, wd, now=None):
     safe(chk_credit)
     safe(lambda: dhw.tick(cfg, c, now))
     safe(lambda: zdravie.tick(cfg, c, now, notify_))
+    if zdravie.enabled(cfg):
+        safe(lambda: diagnostika.tick(cfg, c, now, notify_))
     safe(lambda: tarifa.tick(cfg, c, now))
     safe(lambda: suhrn_run(cfg, c, now))
     safe(lambda: abtest.tick(cfg, c, now))

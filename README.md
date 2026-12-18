@@ -11,9 +11,9 @@ If this project saves you money or time, you can buy me a coffee via PayPal or K
 [![Version](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=version&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Current version: 2.8.0** (16 Nov 2026) – see [CHANGELOG.md](CHANGELOG.md) for the list of changes.
+**Current version 3.0.0** (18 Dec 2026) – see [CHANGELOG.md](CHANGELOG.md) for the list of changes.
 
-A home system that collects data from a **Samsung EHS** heat pump (via the NASA bus and ESPHome), calculates actual energy
+A home system that collects data from a **Samsung EHS** heat pump (via the NASA bus and ESPHome), evaluates energy
 consumption and COP, monitors room temperatures and uses a language model (via [OpenRouter](https://openrouter.ai)) to
 **advise on or directly adjust the heating curve** (weather compensation curve) within safe limits. Everything runs on a small
 Linux container (LXC) using only the Python 3 standard library – no pip packages.
@@ -21,6 +21,16 @@ Linux container (LXC) using only the Python 3 standard library – no pip packag
 The web UI, notifications and the AI agent are available in **Slovak and English**. The web UI language is switched with the
 SK/EN switch in the top bar; the language of notifications and of the agent is set with `UI_LANG` in `config.env` or in the
 web UI under Settings → "Language of notifications and the agent". *Slovak documentation: [README.sk.md](README.sk.md).*
+
+## Getting started with 3.0.0
+
+1. Upgrade older LXC installations as root with `bash /opt/kurenie/update.sh --ref origin/main`. Install [M5Stack firmware](esphome/README.md) separately.
+2. Open **Settings → Energy metering and building model**. Keep the estimate until you have checked the readings. For a dedicated pump meter, enter an HA power sensor in W or kW and select it as the source. Avoid the whole-house meter. Weather instruments, heater ratings and insulation date are optional.
+3. In **Overview**, compare readings and coverage for today and the previous six days. Gaps over 90 seconds are excluded. Outdoor NASA readings can exclude indoor loads. Each source is accounted separately. Existing statistics and A/B keep their original definitions.
+4. **Diagnostics** compares three recent days against at least 30 heating days within a 60-day window. Five-minute observations start after upgrading. Health alerts flag persistent differences at most once daily. They do not establish a fault.
+5. **Analyses** uses 60 days of hourly statistics. A dash means insufficient comparable data. The building model only advises and suspends curve suggestions during A/B testing. A/B compares room feedback on and off. It cannot isolate savings from the language model alone.
+
+For future updates use **Settings → About → Check GitHub for updates** as admin. Requires a clean systemd installation from the original repository, Git and `flock`. Only the tested main commit is eligible. The last three private database and configuration snapshots are under `backup/updates`. Failed startup checks revert the code and leave live databases intact. Inspect `journalctl -u kurenie-update` for details. Set `WEB_UPDATE=0` to disable. `DRY_RUN=1` or `UPDATE_CHECK=0` also disables installation.
 
 ## Features
 

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const STANDALONE_FILES = ['stats_ui.js', 'sw.js'];
+const STANDALONE_FILES = ['stats_ui.js', 'insights.js', 'sw.js'];
 const HTML_FILES = ['ui.html', 'monitor/index.html'];
 // <script> s ďalším typom (napr. application/json) nie je JavaScript, preskočí sa.
 const CLASSIC_TYPES = new Set(['', 'text/javascript', 'application/javascript']);

@@ -13,9 +13,14 @@ SERVICES=(kurenie-collector kurenie-monitor kurenie-web kurenie-agent)
 HTTP_OK='
 import sys, urllib.request, urllib.error
 try:
-    urllib.request.urlopen("http://127.0.0.1/", timeout=5)
+    import json
+    from common import load_cfg
+    port = int(load_cfg().get("WEB_PORT", 80))
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/auth", timeout=5) as r:
+        if r.status != 200 or "logged_in" not in json.load(r):
+            sys.exit(1)
 except urllib.error.HTTPError as e:
-    sys.exit(0 if e.code < 500 else 1)
+    sys.exit(1)
 except Exception:
     sys.exit(1)
 '
@@ -52,6 +57,10 @@ if [ "$TOP" != "$(pwd -P)" ]; then
 fi
 
 # Zmenené sledované súbory by sa pri aktualizácii alebo návrate prepísali, preto ich nepustíme ďalej.
+if [ -z "${KURENIE_LOCK_FD:-}" ]; then
+    exec 9>"$(git rev-parse --git-path kurenie-update.lock)"
+    flock -n 9 || { echo "Prebieha iná aktualizácia." >&2; exit 1; }
+fi
 DIRTY=$(git status --porcelain --untracked-files=no)
 if [ -n "$DIRTY" ]; then
     echo "CHYBA: v $K sú zmenené sledované súbory (aktualizácia by ich prepísala):" >&2
@@ -70,7 +79,9 @@ OLD=$(git rev-parse HEAD)
 OLD_VER=$(git show "$OLD:VERSION" 2>/dev/null || echo "?")
 
 echo "Sťahujem zmeny (git fetch)..."
-if ! git fetch --tags --quiet; then
+if [ -n "${KURENIE_PINNED:-}" ]; then
+    [[ "$REF" =~ ^[0-9a-f]{40}$ && "$REF" = "$KURENIE_PINNED" ]] || exit 2
+elif ! git fetch --tags --quiet; then
     echo "CHYBA: git fetch zlyhal (sieť alebo prístup k repozitáru)." >&2
     exit 1
 fi
@@ -134,7 +145,7 @@ vrat() {
 }
 
 echo "Aktualizujem z $OLD_VER (${OLD:0:7}) na $NEW_VER (${NEW:0:7})..."
-if ! git merge --ff-only --quiet "$NEW"; then
+if ! git merge --ff-only --no-overwrite-ignore --quiet "$NEW"; then
     echo "CHYBA: git merge --ff-only zlyhal (pozri hlásenie vyššie)." >&2
     exit 1
 fi
@@ -156,7 +167,12 @@ echo "Čakám 5 s a kontrolujem služby a http://127.0.0.1/ ..."
 sleep 5
 PROBLEMY=0
 stav_sluzieb || PROBLEMY=1
-if python3 -c "$HTTP_OK"; then
+HTTP_READY=0
+for attempt in 1 2 3 4 5; do
+    if python3 -c "$HTTP_OK"; then HTTP_READY=1; break; fi
+    sleep 2
+done
+if [ "$HTTP_READY" = 1 ]; then
     echo "  OK   http://127.0.0.1/"
 else
     echo "  ZLE  http://127.0.0.1/ neodpovedá"

@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#0e1115">
 <script>try{const t=localStorage.getItem("kurenie-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="assets/insights.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@200;300;400;500;600&display=swap">
 <style>
 /* Koncept: prístrojová doska kotolne. Jeden veľký údaj (riadiaca izba), teplotná stupnica izieb, medený akcent = teplo. */
@@ -715,6 +716,11 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     </section>
   </div>
 
+  <section class="panel pad adm" id="energyPanel">
+    <div class="head"><h2 data-i18n="diag.balance"></h2><select id="energyDay" aria-label="Day" data-i18n-attr="aria-label:nav.den"></select></div>
+    <div id="energyResult" aria-live="polite"></div>
+    <details><summary data-i18n="diag.detail"></summary><div id="energyDetails"></div></details>
+  </section>
   <section class="panel pad" id="roomspanel">
     <div class="head"><h2 data-i18n="nav.izby">Izby</h2><span class="sub" id="roomsub" data-i18n="prehlad.izby_sub">Aktuálna teplota a rozdiel oproti cieľu</span></div>
     <div class="rooms" id="rooms" aria-live="polite"><div class="empty" data-i18n="spolocne.nacitavam">Načítavam…</div></div>
@@ -927,6 +933,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     </section>
     <section class="panel pad">
       <div class="head"><h2 data-i18n="diag.prevadzka">Prevádzkové údaje</h2></div>
+      <div id="loopSketch"></div>
       <div class="stats diag-grid" id="diag-stavy"></div>
       <div class="stats diag-grid" id="diag-detail"></div>
     </section>
@@ -934,6 +941,12 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <div class="head"><h2 data-i18n="diag.energia">Energetické údaje z NASA</h2></div>
       <p class="sub" data-i18n="diag.energia_info">Dostupnosť závisí od jednotky a firmvéru. Tieto údaje sa zobrazujú samostatne od odhadu spotreby a COP.</p>
       <div class="stats diag-grid" id="diag-energia"></div>
+    </section>
+    <section class="panel pad">
+      <details><summary id="qualityTitle" data-i18n="diag.quality"></summary><div id="qualityInfo"></div></details>
+    </section>
+    <section class="panel pad">
+      <div class="head"><h2 data-i18n="diag.trends"></h2></div><div id="trendInfo"></div>
     </section>
   </div>
 
@@ -977,6 +990,10 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-analyzy" role="tabpanel" aria-labelledby="tabl-analyzy" hidden>
+    <section class="panel pad adm">
+      <div class="head"><h2 data-i18n="diag.house"></h2><span class="pill p-info" data-i18n="diag.advice"></span></div>
+      <div id="houseInfo"></div>
+    </section>
   <section class="panel pad" id="abbox">
     <div class="head"><h2 data-i18n="analyzy.titul">Porovnávací test</h2><span class="sub" id="abinfo"></span></div>
     <div id="abrun" hidden>
@@ -1017,9 +1034,19 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
 
   <div class="tab" id="tab-nastavenia" role="tabpanel" aria-labelledby="tabl-nastavenia" hidden>
     <div class="sgrid">
+    <section class="panel pad sgroup" id="instrumentSettings">
+      <h3 data-i18n="diag.instruments"></h3><p class="sub" data-i18n="diag.explain"></p>
+      <form id="instrumentForm"><div class="instrumentFields"></div>
+      <div class="btnrow"><button class="btn primary" type="submit" data-i18n="diag.save"></button><span class="sub" id="instResult" role="status"></span></div></form>
+    </section>
     <section class="panel pad sgroup" id="verziasettings">
       <h3 data-i18n="nastavenia.verzia_titul">O aplikácii / Verzia</h3>
       <div id="verziainfo" class="sub" style="display:grid;gap:4px"><span data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
+      <div id="updater"><div class="btnrow">
+        <button type="button" class="btn" id="updateCheck" data-i18n="diag.check"></button>
+        <button type="button" class="btn primary" id="updateGo" hidden data-i18n="diag.update"></button></div>
+        <p id="updateState" class="sub" role="status"></p><pre id="updateNotes" hidden></pre>
+      </div>
       <div id="verziawarn" class="callout warn" hidden style="margin-top:8px" role="status"></div>
     </section>
 
@@ -1350,6 +1377,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </section>
 </div>
 
+<script src="assets/insights.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1453,6 +1481,7 @@ function showTab(id) {
   for (const t of TABS) { $("#tab-" + t).hidden = t !== id; $("#tabl-" + t).setAttribute("aria-selected", t === id ? "true" : "false"); }
   if (changed) { window.scrollTo({top: 0, left: 0, behavior: "instant"}); $("#tip").style.display = "none"; }
   activate(id);
+  if (!isUser() && authed) Insights.open(id);
 }
 /* po zobrazení záložky: dáta sa načítajú pri prvom zobrazení, grafy a stupnica sa vždy prekreslia (v skrytej záložke majú šírku 0) */
 function activate(id) {
@@ -1551,6 +1580,7 @@ function renderDiagnostika(data) {
     return stat(t("diag." + key), value == null ? "–" : f(value, digits), value == null ? "" : unit);
   };
   $("#diag-cas").textContent = data.vzorka == null ? t("diag.bez_vzorky") : t("diag.vzorka", {cas: hm(data.vzorka)});
+  Insights.sensors(data);
   $("#diag-merania").innerHTML = DIAG_PRIMARY.map(metric).join("");
   $("#diag-stavy").innerHTML = DIAG_STATES.map(key => stat(t("diag." + key), v[key] == null ? "–" : t(v[key] ? "diag.on" : "diag.off"))).join("");
   $("#diag-detail").innerHTML = DIAG_DETAIL.map(metric).join("");
@@ -2761,6 +2791,7 @@ async function loadStatus() {
   if (s.verzia && s.verzia.app) $("#appver").textContent = "v" + s.verzia.app;
   renderBigRooms(s); renderTuv(s);
   if (isUser()) { renderHero(s); renderRooms(s); renderUserLast(s); updateDial(); if (s.first_day) $("#date").min = s.first_day; return; }
+  Insights.refresh(curTab);
   renderAlerts(s.alerts);
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === s.mode));
   $("#keywarn").hidden = s.key_set;
@@ -4127,6 +4158,7 @@ async function startApp(a) {
     setInterval(() => { if (authed) { loadStatus().catch(() => {}); refreshTab(false); } }, 60000);
     setInterval(() => { if (authed) refreshTab(true); }, 300000); }
 }
+i18nReady.then(() => Insights.init());
 i18nReady.then(() => gateEntry());   /* štart aplikácie až po načítaní prekladov */
 </script>
 </body>

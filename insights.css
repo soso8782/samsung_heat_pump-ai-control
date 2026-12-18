@@ -1,0 +1,33 @@
+#energyPanel,#energyResult,#houseInfo,#trendInfo,#instrumentSettings,#updater{min-width:0}
+#energyPanel .head,#verziasettings .btnrow{flex-wrap:wrap;gap:12px}
+#energyDay{width:auto;padding:7px 12px;font-size:14px}
+#energyPanel .stats,#houseInfo .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px}
+#energyPanel .stat,#houseInfo .stat{min-width:0;overflow-wrap:anywhere}
+#energyPanel .sub,#qualityInfo .sub,#houseInfo .sub,#trendInfo .sub,#updateState{margin:12px 0}
+#energyDetails h3,#houseInfo h3{margin:20px 0 8px;font-size:16px}
+#energyPanel summary,#qualityTitle{color:var(--copper-ink);cursor:pointer;font-weight:500}
+.i-bar{margin:20px 0 10px;display:flex;gap:1px;height:9px;border-radius:6px;overflow:hidden;background:var(--panel-2)}
+.i-legend{display:flex;gap:7px 22px;flex-wrap:wrap;color:var(--ink-2);font-size:13px}
+.i-legend b{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500;margin-left:4px}
+.i-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.i-room{background:var(--copper)}.i-tank{background:var(--s3)}.i-defrost{background:var(--cool)}.i-idle{background:var(--s7)}.i-unknown{background:var(--mut)}
+.i-table{font-variant-numeric:tabular-nums;width:100%;margin-top:10px;font-size:13px}
+.i-table td,.i-table th{padding:9px 11px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.i-table td:first-child,.i-table th:first-child{text-align:left;padding-left:1px}
+.i-badge{display:inline-block;padding:3px 9px;border-radius:16px;background:var(--panel-2);color:var(--ink-2)}
+.i-ok{background:var(--good-bg);color:var(--good-ink)}.i-stale{background:var(--warn-bg);color:var(--warn-ink)}.i-offline{background:var(--crit-bg);color:var(--crit-ink)}
+#loopSketch{max-width:680px;margin:12px auto 20px}
+#loopSketch svg{display:block;width:100%;height:auto}
+#loopSketch text{text-anchor:middle;fill:var(--ink);font:500 15px var(--f-body);font-variant-numeric:tabular-nums}
+#loopSketch .hot{fill:var(--copper-ink)}#loopSketch .cold{fill:var(--cool)}#loopSketch .strong{font-size:20px}
+.instrumentFields{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));margin:16px 0}
+.instrumentFields label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;font-size:13px;color:var(--ink-2);min-width:0}
+.instrumentFields input,.instrumentFields select{width:100%;min-width:0}
+#updateNotes{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--panel-2);font:14px/1.6 var(--f-body);border-radius:12px}
+@media(max-width:540px){#energyPanel .stats,#houseInfo .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#energyDay,#instrumentForm input,#instrumentForm select{min-height:42px;width:100%;border:1px solid var(--line-2);border-radius:11px;color:var(--ink);background:var(--panel-2);padding:9px 12px;font:inherit;font-size:15px;text-overflow:ellipsis}
+#energyDay{width:auto;min-height:36px;font-size:14px}
+#energyDay:focus,#instrumentForm :focus{outline:2px solid var(--copper);outline-offset:2px}
+#energyPanel .head{margin-bottom:4px}
+#energyPanel .stat .v,#houseInfo .stat .v{font-variant-numeric:tabular-nums}
+@media(max-width:540px){#instrumentForm input,#instrumentForm select{font-size:16px}#energyDay{width:100%}}

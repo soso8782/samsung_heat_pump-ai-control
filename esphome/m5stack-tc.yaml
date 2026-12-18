@@ -4,7 +4,7 @@
 
 substitutions:
   # verzia firmvéru: web ju porovná s FW_MIN v app.py; pri zmene konfigurácie, ktorú web potrebuje, ju zvýš
-  fw_verzia: "2.17.0"
+  fw_verzia: "3.0.0"
   # --- Nastavenia inštalácie: tento súbor needitujte, hodnoty prepíšte v lokálnom obale
   # m5stack-tc.local.yaml (vzor: m5stack-tc.local.example.yaml). Tu sú predvolené hodnoty.
   esp_ip: 192.168.1.199   # IP adresa ESP vo vašej sieti (ESP_URL v config.env)
@@ -1635,6 +1635,8 @@ sensor:
       sorting_group_id: g_teploty
       sorting_weight: 4
     message: 0x4237
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: indoor_unit
@@ -1644,6 +1646,8 @@ sensor:
       sorting_weight: 1
     id: tw2_temp
     message: 0x4238
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: indoor_unit
@@ -1653,6 +1657,8 @@ sensor:
       sorting_weight: 2
     id: tw1_temp
     message: 0x4236
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: indoor_unit
@@ -1662,6 +1668,8 @@ sensor:
       sorting_group_id: g_izba
       sorting_weight: 6
     message: 0x4202
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1671,6 +1679,8 @@ sensor:
       sorting_group_id: g_teploty
       sorting_weight: 5
     message: 0x8204
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1680,6 +1690,8 @@ sensor:
       sorting_weight: 4
     entity_category: diagnostic
     message: 0x8218
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1689,6 +1701,8 @@ sensor:
       sorting_weight: 3
     entity_category: diagnostic
     message: 0x8206
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1698,6 +1712,8 @@ sensor:
       sorting_weight: 2
     entity_category: diagnostic
     message: 0x820A
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1707,6 +1723,8 @@ sensor:
       sorting_weight: 6
     entity_category: diagnostic
     message: 0x8236
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1716,6 +1734,8 @@ sensor:
       sorting_weight: 8
     entity_category: diagnostic
     message: 0x8248
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1725,6 +1745,8 @@ sensor:
       sorting_weight: 3
     id: tc_current
     message: 0x8217
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1734,6 +1756,8 @@ sensor:
       sorting_weight: 4
     id: tc_freq
     message: 0x8238
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1743,6 +1767,8 @@ sensor:
       sorting_weight: 5
     entity_category: diagnostic
     message: 0x8237
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1752,6 +1778,8 @@ sensor:
       sorting_weight: 7
     entity_category: diagnostic
     message: 0x823D
+    filters:
+      - timeout: 180s
  
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
@@ -1761,6 +1789,8 @@ sensor:
       sorting_weight: 1
     entity_category: diagnostic
     message: 0x8235
+    filters:
+      - timeout: 180s
 
   # Voliteľné údaje NASA len na čítanie. Podpora sa líši podľa jednotky a firmvéru.
   # Nenahrádzajú doterajšie zdroje údajov pre spotrebu a COP. Nepodporované správy zostanú bez hodnoty.
@@ -1768,6 +1798,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Fáza odmrazovania (NASA)"
     message: 0x8061
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1777,6 +1809,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Hodiny kompresora (NASA)"
     message: 0x8405
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     unit_of_measurement: "h"
     accuracy_decimals: 0
@@ -1788,6 +1822,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Otáčky druhého ventilátora"
     message: 0x823E
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     unit_of_measurement: "rpm"
     accuracy_decimals: 0
@@ -1800,6 +1836,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Poloha hlavného expanzného ventilu"
     message: 0x8229
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     accuracy_decimals: 0
     state_class: measurement
@@ -1811,6 +1849,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Nízky tlak"
     message: 0x8208
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1824,6 +1864,7 @@ sensor:
     filters:
       - lambda: |-
           return (x >= 0.0f && x <= 100.0f) ? x : NAN;
+      - timeout: 180s
     web_server:
       sorting_group_id: g_diag
       sorting_weight: 15
@@ -1832,6 +1873,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Príkon vonkajšej jednotky (NASA)"
     message: 0x8411
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1848,6 +1891,7 @@ sensor:
     accuracy_decimals: 3
     filters:
       - multiply: 0.001
+      - timeout: 180s
     web_server:
       sorting_group_id: g_diag
       sorting_weight: 17
@@ -1856,6 +1900,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Príkon vonkajších modulov spolu (NASA)"
     message: 0x8413
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1865,6 +1911,8 @@ sensor:
     nasa_device_id: outdoor_unit
     name: "Spotreba vonkajších modulov celkom (NASA)"
     message: 0x8414
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1874,6 +1922,8 @@ sensor:
     nasa_device_id: indoor_unit
     name: "Tepelný výkon (NASA)"
     message: 0x4426
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1883,6 +1933,8 @@ sensor:
     nasa_device_id: indoor_unit
     name: "Vyrobené teplo celkom (NASA)"
     message: 0x4427
+    filters:
+      - timeout: 180s
     entity_category: diagnostic
     web_server:
       sorting_group_id: g_diag
@@ -1895,6 +1947,8 @@ sensor:
       sorting_group_id: g_diag
       sorting_weight: 3
     message: 0x40C4
+    filters:
+      - timeout: 180s
  
   - platform: template
     name: "Delta T vykurovacej vody"
@@ -1930,6 +1984,7 @@ sensor:
       if (!isnan(id(tc_freq).state) && id(tc_freq).state > 5.0) {
         return (id(tc_freq).state * 42.0) + 80.0;
       }
+      if (isnan(id(tc_freq).state)) return NAN;
       return 15.0;
  
   - platform: total_daily_energy

@@ -7,7 +7,7 @@
 Každých SAMPLE_S sekúnd uloží všetky číselné hodnoty do SQLite (tabuľka samples).
 Zmeny prepínačov, režimov, nastavení a textových stavov ukladá ako udalosti (tabuľka events).
 """
-import json, os, re, sqlite3, threading, time, urllib.request
+import json, math, os, re, sqlite3, threading, time, urllib.request
 
 try:
     import profil
@@ -52,9 +52,11 @@ SAMPLE_S = int(os.environ.get("TC_SAMPLE_S", "60"))
 END = float(os.environ.get("TC_END", "0"))  # unix čas konca zberu, 0 = bez konca
 
 try:
-    from diagnostika import BINARY_NAMES
+    from diagnostika import BINARY_NAMES, trend_point
+    import meranie
 except ImportError:  # samostatne spustený zberač
     BINARY_NAMES = frozenset()
+    trend_point = meranie = None
 
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -67,6 +69,7 @@ def db():
     c = sqlite3.connect(DB, timeout=30)
     c.execute("PRAGMA journal_mode=WAL")
     c.executescript("""
+    CREATE TABLE IF NOT EXISTS trend5(ts INTEGER PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS samples(ts INTEGER, entity TEXT, value REAL);
     CREATE INDEX IF NOT EXISTS samples_ts ON samples(ts);
     CREATE TABLE IF NOT EXISTS events(ts INTEGER, kind TEXT, entity TEXT, old TEXT, new TEXT, text TEXT);
@@ -77,6 +80,7 @@ def db():
     return c
 
 
+seen_at = {}        # last receipt per entity, even when the value is unchanged
 state = {}          # name -> (domain, value, state_text)
 lock = threading.Lock()
 last_state = [0.0]  # čas poslednej 'state' udalosti (strážnik zamrznutého streamu)
@@ -141,7 +145,7 @@ def kind_for(domain, name):
 id_map = {}   # SSE id -> (name, domain); aktualizácie po úvodnom výpise nesú len id
 
 
-def on_state(c, d):
+def on_state(c, d, received=None):
     name, domain, eid = d.get("name"), d.get("domain"), d.get("id")
     if name and eid:
         id_map[eid] = (name, domain)
@@ -160,6 +164,7 @@ def on_state(c, d):
     with lock:
         prev = state.get(name)
         state[name] = (domain, val, txt)
+        seen_at[name] = int(time.time() if received is None else received)
     if name == "Frekvencia kompresora":
         on_freq(c, val)
     if prev is None and (domain == "switch" or name in TECH or name.startswith("3-cestný")):
@@ -193,6 +198,45 @@ def on_log(c, line):
     c.commit()
 
 
+def snapshot(ts):
+    rows, health = [], {}
+    with lock:
+        for name, (domain, value, txt) in state.items():
+            stamp = seen_at.get(name, 0)
+            ttl = 180
+            if meranie and name in (meranie.WIND, meranie.SUN):
+                ttl = 900
+            elif stamp == mqtt_ts.get(name):
+                ttl = MQTT_ROOM_HOLD
+            fresh = 0 <= ts - stamp < ttl
+            valid = isinstance(value, (int, float)) and math.isfinite(value)
+            if domain in ("sensor", "number", "binary_sensor"):
+                health[name] = (stamp, ttl, valid)
+            sampled = domain in ("sensor", "number") or (domain == "binary_sensor" and name in BINARY_NAMES)
+            if sampled and fresh and valid:
+                rows.append((ts, name, float(value)))
+            if profil and name == VALVE_NAME and fresh:
+                mode = str(txt or value)
+                if "Room" in mode or "Tank" in mode:
+                    rows.append((ts, "TČ • Tank", float("Tank" in mode)))
+    return rows, health
+
+
+VALVE_NAME = profil.device_entity("ventil") if profil else None
+
+
+def instruments():
+    c = db()
+    while not END or time.time() < END:
+        try:
+            for name, measurement in meranie.poll(load_cfg()):
+                value, stamp = measurement or (None, time.time())
+                on_state(c, {"name": name, "domain": "sensor", "value": value}, received=stamp)
+        except Exception as exc:
+            print("HA instruments:", type(exc).__name__, flush=True)
+        time.sleep(45)
+
+
 def sampler():
     c = db()
     while not END or time.time() < END:
@@ -200,14 +244,16 @@ def sampler():
         ts = int(time.time())
         if ts - last_state[0] > STALL_S:   # bez čerstvých dát neukladať staré hodnoty
             continue
-        with lock:
-            rows = [(ts, n, float(v)) for n, (dom, v, _) in state.items()
-                    if (dom in ("sensor", "number") or (dom == "binary_sensor" and n in BINARY_NAMES))
-                    and isinstance(v, (int, float)) and v == v]
+        rows, health = snapshot(ts)
+        c.execute("INSERT OR REPLACE INTO meta VALUES('freshness',?)", (json.dumps(health),))
         if rows:
+            if trend_point and ts % 300 < SAMPLE_S:
+                point = trend_point({name: v for _, name, v in rows})
+                c.execute("INSERT OR REPLACE INTO trend5 VALUES(?,?)", (ts, json.dumps(point)))
+                c.execute("DELETE FROM trend5 WHERE ts < ?", (ts - 61 * 86400,))
             c.executemany("INSERT INTO samples VALUES(?,?,?)", rows)
             c.execute("INSERT OR REPLACE INTO meta VALUES('last_sample',?)", (str(ts),))
-            c.commit()
+        c.commit()
 
 
 def stream():
@@ -331,7 +377,7 @@ def mqtt_room(c, rmap, base, topic, payload, retain=False, now=None):
     t = mqtt_temp(payload) if esp else None
     if t is None:
         return None
-    on_state(c, {"name": esp, "domain": "sensor", "value": t, "state": "%.1f °C" % t})
+    on_state(c, {"name": esp, "domain": "sensor", "value": t, "state": "%.1f °C" % t}, received=now)
     mqtt_ts[esp] = now
     c.execute("INSERT OR REPLACE INTO meta VALUES(?,?)", ("live:" + esp, json.dumps({"v": t, "ts": now})))
     c.commit()
@@ -439,6 +485,8 @@ if __name__ == "__main__":
         c.execute("INSERT OR REPLACE INTO meta VALUES('end',?)", (str(int(END)),))
     c.execute("INSERT OR IGNORE INTO meta VALUES('start',?)", (str(int(time.time())),))
     c.commit()
+    if meranie and load_cfg:
+        threading.Thread(target=instruments, daemon=True).start()
     threading.Thread(target=sampler, daemon=True).start()
     threading.Thread(target=snapshots, daemon=True).start()
     threading.Thread(target=rest_poll, daemon=True).start()

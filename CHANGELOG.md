@@ -2,6 +2,19 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] – 2026-12-18
+
+### Pridané
+- **Prehľad** obsahuje energetickú bilanciu za vybraný deň, prevádzkové režimy, odhad ceny dohrevu, podrobnosti o odmrazovaní, pokrytie meraní a posledný vyhodnotiteľný výsledok A/B.
+- **Diagnostika** zobrazuje schému okruhu, dostupnosť senzorov a odchýlky pri podobnej vonkajšej teplote a frekvencii. Po nazbieraní 30 dní porovnávacích údajov môže správca dostávať upozornenia.
+- **Analýzy** ukazujú reakcie izieb, odhad tepelnej straty, zmeny po zateplení a odporúčania pre ekvitermickú krivku bez automatického zápisu.
+- **Nastavenia** umožňujú vybrať zdroj príkonu a tepla, pridať samostatný elektromer TČ a snímače počasia cez Home Assistant. Výber platí pre novú bilanciu.
+- Správca môže overiť a nainštalovať novšiu otestovanú verziu z hlavnej vetvy. Aktualizácia cez web zálohuje databázy a konfiguráciu. Ak zlyhá kontrola spustenia, vráti pôvodný kód.
+
+### Opravené
+- Zberač sleduje čas prijatia samostatne pre každé čidlo. Číselné senzory NASA vo firmvéri 3.0.0 po 180 sekundách bez správy zneplatnia údaj.
+- Chýbajúci katalóg modelov neblokuje Nastavenia. Testy rozhrania používajú izolované dáta a povoľujú len lokálne spojenia aplikácie.
+
 ## [2.17.0] – 2026-12-15
 
 ### Pridané

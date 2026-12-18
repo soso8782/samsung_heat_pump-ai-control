@@ -510,9 +510,29 @@ class Http(Tmp):
 
     def test_admin_only(self):
         for m, p in (("GET", "/api/profil"), ("GET", "/api/profil/esp_entity"), ("GET", "/api/profil/ha_entity"), ("POST", "/api/profil"),
-                     ("POST", "/api/profil/predvoleny"), ("POST", "/api/restart")):
+                     ("POST", "/api/profil/predvoleny"), ("POST", "/api/restart"), ("GET", "/api/energia"),
+                     ("GET", "/api/model-domu"), ("GET", "/api/meranie"), ("POST", "/api/meranie"),
+                     ("GET", "/api/update"), ("POST", "/api/update/check"), ("POST", "/api/update")):
             self.assertEqual(self.req(m, p, self.user, {} if m == "POST" else None)[0], 403, p)
             self.assertEqual(self.req(m, p, None, {} if m == "POST" else None)[0], 401, p)
+
+    def test_offline_model_list(self):
+        previous = [{"id": "test/model"}]
+        with mock.patch.object(app.urllib.request, "urlopen", side_effect=OSError("offline")), \
+                mock.patch.object(app, "_models", {"data": previous, "ts": 0}):
+            self.assertEqual(app.models(), previous)
+        self.cfg["DRY_RUN"] = "1"
+        with mock.patch.object(app, "models") as models:
+            self.assertEqual(self.req("GET", "/api/models", self.admin), (200, {"models": []}))
+            models.assert_not_called()
+
+    def test_insights_guard(self):
+        for path in ("/api/update/check", "/api/update", "/api/meranie"):
+            self.assertEqual(self.req("POST", path, self.admin, {}, hdr=False)[0], 403)
+        self.assertEqual(self.req("GET", "/api/energia?days_ago=-1", self.admin)[0], 400)
+        self.assertEqual(self.req("POST", "/api/update", self.admin, {"sha":"main"})[0], 400)
+        self.assertEqual(self.req("POST", "/api/meranie", self.admin, {"HA_TOKEN":"x"})[0], 400)
+        self.assertNotIn("HA_TOKEN", self.req("GET","/api/meranie",self.admin)[1])
 
     def test_admin_flow(self):
         s, g = self.req("GET", "/api/profil", self.admin); self.assertEqual(s, 200); self.assertIn("predvolby", g)

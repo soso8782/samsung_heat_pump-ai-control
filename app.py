@@ -4,6 +4,7 @@ import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, so
 import profil
 import i18n
 import asistent, diagnostika, utlm
+import aktualizacia, energia, model_domu
 from i18n import tr, tn
 from http.cookies import SimpleCookie
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -94,7 +95,7 @@ def prevadzka(cfg, now=None):
     out = {"rezim": None, "od": None}
     try:
         ls = int(dict(tcq(cfg, "SELECT k, v FROM meta")).get("last_sample") or 0)
-        if not ls or now - ls > 600:
+        if not ls or not 0 <= now - ls < 180:
             return out
         r = tcq(cfg, "SELECT value FROM samples WHERE ts=? AND entity=?", (ls, S.get("freq", "")))
         hz = float(r[0][0]) if r and r[0][0] is not None else None
@@ -125,7 +126,7 @@ def prevadzka(cfg, now=None):
     return out
 
 
-LIVE_MAX_AGE = 900   # s: izbová teplota priamo z MQTT (meta `live:<izba>` od zberača) sa ukáže, ak je novšia než posledná vzorka
+LIVE_MAX_AGE = 300   # s: izbová teplota priamo z MQTT (meta `live:<izba>` od zberača) sa ukáže, ak je novšia než posledná vzorka
 
 
 def live_overlay(meta, cur, names, ls, now):
@@ -138,7 +139,7 @@ def live_overlay(meta, cur, names, ls, now):
             t, ts = float(d["v"]), int(d["ts"])
         except (ValueError, TypeError, KeyError):
             continue
-        if ts > ls and now - ts <= LIVE_MAX_AGE:
+        if ts > ls and 0 <= now - ts <= LIVE_MAX_AGE:
             cur[k[5:]] = t
     return cur
 
@@ -214,7 +215,7 @@ def status(cfg, role="admin", email=None, lang="sk"):
         names = list(S.values()) + list(ALLOWED) + ["Cieľová izbová teplota", "Maximálny posun krivky", TUV_CIEL_ENT]
         rows = tcq(cfg, "SELECT entity, value FROM samples WHERE ts=? AND entity IN (%s)" % ",".join("?" * len(names)),
                    (ls, *names))
-        out["current"] = live_overlay(meta, {e: v for e, v in rows}, names, ls, now)
+        out["current"] = live_overlay(meta, dict(rows) if 0 <= now - ls < 180 else {}, names, ls, now)
     except Exception as e:
         out["collector_error"] = str(e)
     out["stats"] = stats_brief(cfg, lang)
@@ -280,7 +281,7 @@ def status_user(cfg, role, email, lang="sk"):
         ls = int(meta.get("last_sample") or 0)
         names = [S[k] for k in ROOM_KEYS] + [x for x in (S.get("ciel"), ROOM_TARGET_ENT, S.get("bojler"), TUV_CIEL_ENT) if x]
         rows = tcq(cfg, "SELECT entity, value FROM samples WHERE ts=? AND entity IN (%s)" % ",".join("?" * len(names)), (ls, *names))
-        out["current"] = live_overlay(meta, {e: v for e, v in rows}, names, ls, now)
+        out["current"] = live_overlay(meta, dict(rows) if 0 <= now - ls < 180 else {}, names, ls, now)
     except Exception as e:
         out["collector_error"] = tr("srv.app.teploty_zberac", lang)
     return out
@@ -929,8 +930,14 @@ def models():
     """Lacné textové modely z OpenRouter (verejný zoznam, bez kľúča), cache 1 h."""
     if time.time() - _models["ts"] < 3600 and _models["data"]:
         return _models["data"]
-    with urllib.request.urlopen("https://openrouter.ai/api/v1/models", timeout=20) as r:
-        d = json.loads(r.read().decode("utf-8"))["data"]
+    try:
+        with urllib.request.urlopen("https://openrouter.ai/api/v1/models", timeout=5) as r:
+            d = json.loads(r.read().decode("utf-8"))["data"]
+        if not isinstance(d, list):
+            return _models["data"]
+    except (OSError, ValueError, TypeError, KeyError):
+        # The public catalogue is optional. Keep the configured model usable offline.
+        return _models["data"]
     out = []
     for m in d:
         try:
@@ -1413,8 +1420,10 @@ COOKIE_ATTRS = "HttpOnly; SameSite=Strict; Path=/; Max-Age=%d"
 
 # ---------------------------------------------------------------- štatistiky (SPEC_STATS §7)
 
-# len tieto dva súbory, bez prihlásenia; názov sa nikdy neberie z požiadavky (žiadny path traversal)
+# len vymenované súbory, bez prihlásenia; názov sa nikdy neberie z požiadavky (žiadny path traversal)
 STATS_STATIC = {
+    "/assets/insights.js": ("insights.js", "application/javascript; charset=utf-8"),
+    "/assets/insights.css": ("insights.css", "text/css; charset=utf-8"),
     "/assets/stats_ui.js": ("stats_ui.js", "application/javascript; charset=utf-8"),
     "/assets/stats_ui.css": ("stats_ui.css", "text/css; charset=utf-8"),
 }
@@ -1922,6 +1931,20 @@ class H(BaseHTTPRequestHandler):
                 return self.send(403, {"error": tr("srv.app.no_perm", lang)})
             if u.path == "/api/status":
                 return self.send(200, status(cfg, role, email, lang))
+            if u.path == "/api/energia":
+                try:
+                    days = int(p.get("days_ago", ["0"])[0])
+                    if days < 0 or days > 6:
+                        raise ValueError()
+                except ValueError:
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+                return self.send(200, energia.report(cfg, days_ago=days))
+            if u.path == "/api/meranie":
+                return self.send(200, energia.settings(cfg))
+            if u.path == "/api/model-domu":
+                return self.send(200, model_domu.report(cfg))
+            if u.path == "/api/update":
+                return self.send(200, aktualizacia.status())
             if u.path == "/api/diagnostika":
                 return self.send(200, diagnostika.read(cfg))
             if u.path == "/api/utlm":
@@ -1994,7 +2017,7 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/messages":
                 return self.send(200, {"messages": messages(cfg)})
             if u.path == "/api/models":
-                return self.send(200, {"models": models()})
+                return self.send(200, {"models": [] if is_dry(cfg) else models()})
             if u.path == "/api/history":
                 return self.send(200, history(cfg))
             if u.path == "/api/run":
@@ -2182,6 +2205,17 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/profil/predvoleny":
                 code, out = profil_default(lang)
                 return self.send(code, out)
+            if u.path == "/api/update/check":
+                return self.send(200, aktualizacia.preview(cfg))
+            if u.path == "/api/update":
+                return self.send(*aktualizacia.launch(cfg, body))
+            if u.path == "/api/meranie":
+                try:
+                    values = energia.validate(body)
+                except (ValueError, TypeError):
+                    return self.send(400, {"error": tr("diag.invalid", lang)})
+                save_cfg(values)
+                return self.send(200, {"ok": True})
             if u.path == "/api/restart":
                 return self.send(200, restart_services(cfg, lang))
             if u.path == "/api/message":

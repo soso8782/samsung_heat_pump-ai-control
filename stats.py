@@ -1510,7 +1510,7 @@ def live(cfg, now=None):
             return out
         out["updated_ts"] = last
         pk = by.get("prikon", {})
-        if pk:
+        if pk and 0 <= now - max(pk) < 180:
             out["p_el_w"] = round(pk[max(pk)] * kk, 0)
         fq, t2, t1, fl = by.get("freq", {}), by.get("tw2", {}), by.get("tw1", {}), by.get("flow", {})
         qd = ed = 0.0                # denný súčet tepla a elektriny v minútach s platným prietokom [kWh]
@@ -1528,14 +1528,18 @@ def live(cfg, now=None):
             q = pth_kw(fv, t2[ts], t1[ts])
             qd += q / 60.0
             ed += pk[ts] * kk / 60000.0
-            if ts > last - 900:
+            if 0 <= now - ts < 900:
                 qn += q / 60.0
                 en += pk[ts] * kk / 60000.0
                 thp.append(q)
                 nn += 1
         if ed >= COP_MIN_KWH:
             out["cop_day"] = round(qd / ed, 2)
-        if nn and en > 0 and qn > 0:
+        if 0 <= now - last < 180:
+            out["flow_lpm"], out["flow_zdroj"] = flow_for(valve.at(last), fl.get(last), fixed, cal_flows)
+        else:
+            out["flow_lpm"], out["flow_zdroj"] = None, None
+        if nn and en > 0 and qn > 0 and 0 <= now - last < 180 and last in pk and last in t2 and last in t1 and last in fq:
             out["cop_now"] = round(qn / en, 2)
             out["p_th_kw"] = round(sum(thp) / len(thp), 2)
         kc = by.get("kwh", {})

@@ -88,7 +88,7 @@ does not find them in the ESP list).
 
 ## NASA diagnostics
 
-The admin **Diagnostics** tab displays available readings from older firmware. Update the bridge to `2.17.0` to enable the additional readings. A dash indicates a message the unit has not provided. The NASA energy and water-flow readings in this tab are separate from the existing electricity and COP estimates.
+The admin **Diagnostics** tab displays available readings from older firmware. Bridge firmware `3.0.0` includes the additional readings from 2.17.0 and invalidates numeric NASA values after 180 seconds without a report. Verify availability on your own unit before using a reading for energy accounting. A dash indicates a message the unit has not provided. The NASA energy and water-flow readings in this tab are separate from the existing electricity and COP estimates.
 
 ## Rooms
 

@@ -11,9 +11,9 @@ Ak ti projekt šetrí peniaze alebo čas, môžeš ma podporiť kávou cez PayPa
 [![Verzia](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=verzia&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Aktuálna verzia: 2.8.0** (16. 11. 2026) – zoznam zmien v [CHANGELOG.md](CHANGELOG.md).
+**Aktuálna verzia 3.0.0** (18. 12. 2026) – zoznam zmien v [CHANGELOG.md](CHANGELOG.md).
 
-Domáci systém, ktorý zbiera dáta z tepelného čerpadla **Samsung EHS** (cez NASA zbernicu a ESPHome), počíta skutočnú spotrebu
+Domáci systém, ktorý zbiera dáta z tepelného čerpadla **Samsung EHS** (cez NASA zbernicu a ESPHome), vyhodnocuje spotrebu
 a COP, sleduje teploty v izbách a pomocou jazykového modelu (cez [OpenRouter](https://openrouter.ai)) **radí alebo priamo
 nastavuje ekvitermickú krivku** v bezpečných mantineloch. Všetko beží na malom Linux kontajneri (LXC), iba so štandardnou
 knižnicou Pythonu 3 – žiadne pip balíčky.
@@ -21,6 +21,16 @@ knižnicou Pythonu 3 – žiadne pip balíčky.
 Webové rozhranie, upozornenia aj AI agent sú dostupné **po slovensky a po anglicky**. Web sa prepína tlačidlom SK/EN v hornej
 lište; jazyk upozornení a agenta sa nastavuje cez `UI_LANG` v `config.env` alebo na webe v Nastaveniach → „Jazyk upozornení
 a agenta“. *English documentation: [README.md](README.md).*
+
+## Ako začať s verziou 3.0.0
+
+1. Na staršej inštalácii v LXC spusti ako root `bash /opt/kurenie/update.sh --ref origin/main`. Firmvér M5Stack sa inštaluje [samostatne](esphome/README.sk.md).
+2. V **Nastaveniach → Meranie energie a model domu** nechaj odhad, kým neoveríš zdroje. Ak máš samostatný elektromer TČ, zadaj entitu príkonu v jednotkách W alebo kW a vyber ju ako zdroj. Nepouži spotrebu celého domu. Voliteľne doplň výkony dohrevov, snímače počasia a dátum zateplenia.
+3. V **Prehľade** porovnaj zdroje a pokrytie meraní. Bilancia ponúka dnes a šesť predošlých dní. Medzery nad 90 sekúnd sa vynechajú. Údaje z NASA môžu zahŕňať iba vonkajšiu jednotku. Zdroje sa nesčítavajú. Výber neprepisuje pôvodné štatistiky a A/B.
+4. **Diagnostika** porovnáva posledné tri dni s najmenej 30 dňami kúrenia v rámci 60 dní. Päťminútové údaje pribúdajú od aktualizácie. Upozornenie na odchýlku príde najviac raz denne pri zapnutom sledovaní zdravia. Samo osebe nepotvrdzuje poruchu.
+5. **Analýzy** používajú 60 dní hodinových údajov. Pomlčka znamená málo porovnateľných meraní. Návrh posunu krivky sa počas A/B nezobrazuje. Model domu nemení nastavenia. Rozdiel A/B porovnáva reguláciu podľa izby s jej vypnutím. Nedá sa z neho izolovať vplyv samotného jazykového modelu.
+
+Ďalšie aktualizácie spustí správca cez **Nastavenia → O aplikácii → Overiť aktualizáciu na GitHube**. Potrebná je čistá inštalácia z pôvodného repozitára so službami systemd, Gitom a príkazom `flock`. Používa sa presný commit hlavnej vetvy s úspešným behom testov. Pred spustením sa uloží záloha do `backup/updates` vrátane citlivej konfigurácie. Ostávajú tri posledné zálohy. Pri zlyhaní štartu sa vracia kód, databázy sa automaticky neprepisujú. Protokol zobrazí `journalctl -u kurenie-update`. Webové aktualizácie vypne `WEB_UPDATE=0`. Režim `DRY_RUN=1` alebo `UPDATE_CHECK=0` ich tiež zablokuje.
 
 ## Čo to vie
 

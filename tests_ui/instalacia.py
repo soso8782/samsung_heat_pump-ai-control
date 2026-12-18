@@ -16,7 +16,7 @@ def free_port():
 
 
 def _ignore(d, names):
-    return [n for n in names if n in SKIP_DIRS or n.endswith((".md", ".pyc")) or n.startswith("test_")]
+    return [n for n in names if n in SKIP_DIRS or n in {"backup","config.env","profil.json","vapid.json","cf_token","cf_api","ims_hourly.json"} or n.endswith((".md", ".pyc", ".db", ".db-shm", ".db-wal", ".key", ".pem")) or n.startswith("test_")]
 
 
 SEED = textwrap.dedent('''
@@ -44,6 +44,15 @@ SEED = textwrap.dedent('''
             on = (key not in ("freq", "prikon", "tw2")) or (i // 12) % 3 != 0
             rows.append((ts, ent, b + 2.0 * ph if on else (0.0 if key in ("freq", "prikon") else b)))
     latest = int(time.time())
+    for i in range(1, 21):
+        ts = latest - 60*i
+        if ts % 300 == 0:
+            continue
+        rows.extend([(ts, stats.TC["freq"], 38), (ts, stats.TC["prikon"], 1100),
+                     (ts, stats.TC["tw2"], 35), (ts, stats.TC["tw1"], 30),
+                     (ts, stats.TC["flow"], 13), (ts, "TČ • Tank", 0), (ts, "Odmrazovanie", 0)])
+    rows.extend([(latest,stats.TC["prikon"],1100),(latest,stats.TC["tw2"],35),(latest,stats.TC["tw1"],30),
+                 (latest, "TČ • Tank",0),(latest,"Odmrazovanie",0),(latest,"Prietok vody (NASA)",13)])
     rows += [(latest, stats.TC["freq"], 41), (latest, "Povelová frekvencia kompresora", 43),
              (latest, "Cieľová frekvencia kompresora", 42), (latest, "Prúd kompresora (CT1)", 2.4),
              (latest, "Obehové čerpadlo", 1)]
@@ -95,6 +104,9 @@ class Instalacia:
         for k in ("DRY_RUN", "TC_ESP"):
             self.env.pop(k, None)
         self.env["DRY_RUN"] = "1"
+        self.env["PYTHONPATH"] = os.path.join(REPO, "tests_ui", "offline")
+        for key in ("OPENROUTER_API_KEY", "HA_TOKEN", "NOTIFY_URL"):
+            self.env.pop(key, None)
         subprocess.run([sys.executable, "-X", "utf8", "-c", SEED], cwd=self.root, env=self.env, check=True, timeout=300)
         self._start([sys.executable, "-X", "utf8", "app.py"], self.root, self.port)
         if self.monitor:
@@ -123,7 +135,8 @@ class Instalacia:
         for p, log in self.procs:
             if log.name.endswith("-%d.log" % port):
                 log.flush()
-                return open(log.name, encoding="utf-8", errors="replace").read()[-3000:]
+                with open(log.name, encoding="utf-8", errors="replace") as stream:
+                    return stream.read()[-3000:]
         return ""
 
     def post(self, path, body):

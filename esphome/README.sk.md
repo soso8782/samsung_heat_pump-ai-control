@@ -86,7 +86,7 @@ Nepovinné entity, ktoré v YAML zostanú zakomentované, v profile nechaj práz
 
 ## Diagnostika NASA
 
-Nová karta správcu **Diagnostika** zobrazí dostupné údaje staršieho firmvéru. Pre nové položky aktualizuj most na `2.17.0`. Pri správe, ktorú jednotka neposiela, zostane pomlčka. Priame energetické údaje NASA a prietok v tejto karte sú oddelené od doterajšieho výpočtu spotreby a COP.
+Nová karta správcu **Diagnostika** zobrazí dostupné údaje staršieho firmvéru. Firmvér mosta `3.0.0` obsahuje doplnkové údaje z verzie 2.17.0. Číselné hodnoty NASA po 180 sekundách bez správy zneplatní. Pred použitím v bilancii over dostupnosť údajov na svojej jednotke. Pri správe, ktorú jednotka neposiela, zostane pomlčka. Priame energetické údaje NASA a prietok v tejto karte sú oddelené od doterajšieho výpočtu spotreby a COP.
 
 ## Izby
 
