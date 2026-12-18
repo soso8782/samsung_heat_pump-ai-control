@@ -255,8 +255,14 @@ class Prehliadac(unittest.TestCase):
         page.click("#updateCheck")
         page.wait_for_function("document.getElementById('updateState').textContent.length > 0 && !document.getElementById('updateCheck').disabled")
         self.assertTrue(page.locator("#updateGo").is_hidden())
-        page.set_viewport_size({"width":390, "height":844})
-        self.assertTrue(page.evaluate("document.body.scrollWidth <= document.documentElement.clientWidth"))
+        for width in (390, 360, 320):
+            page.set_viewport_size({"width": width, "height": 844})
+            dims = page.evaluate("""() => {
+                const help = document.querySelector('[data-i18n="nastavenia.haint_popis"]');
+                return [document.body.scrollWidth, document.documentElement.clientWidth, help.scrollWidth, help.clientWidth];
+            }""")
+            self.assertLessEqual(dims[0], dims[1], (locale, width, dims))
+            self.assertLessEqual(dims[2], dims[3], (locale, width, dims))
         page.set_viewport_size({"width":1280, "height":900})
         visit_extras(zber, page)
         self.finish(zber, ctx)
