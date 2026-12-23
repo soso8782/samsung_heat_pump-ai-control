@@ -731,8 +731,8 @@ def _mm(v):
 
 def firmver_info(cfg, riadiaca, force=False):
     """Verzia firmvéru ESP (text senzor „Verzia firmvéru“) proti FW_MIN.
-    {verzia, pozadovana, stary, nedostupne, hint}; hint = treba ukázať „Firmvér ESP je starší“ (chýba senzor / starší firmvér /
-    ESP odpovedá, ale nemá select „Riadiaca izba“). Výsledok sa drží 60 s (chyba 5 min)."""
+    Varovanie zobraz iba pri potvrdenej staršej verzii. Chýbajúci výber izby
+    ani nedostupný senzor verzie neurčujú vek firmvéru."""
     now = time.time()
     if force or now - _fw_cache["t"] >= _fw_cache["ttl"]:
         v, ok = None, True
@@ -743,15 +743,15 @@ def firmver_info(cfg, riadiaca, force=False):
             s = d.get("value") if isinstance(d.get("value"), str) else d.get("state")
             v = s.strip() if isinstance(s, str) and _mm(s) else None
         except urllib.error.HTTPError:
-            v = None               # ESP odpovedá, ale senzor nemá
+            ok = False             # Verziu nemožno overiť.
         except Exception:
             ok = False             # ESP neodpovedá
-        _fw_cache.update(t=now, ttl=60 if ok else 300, v=(v, ok))
+        _fw_cache.update(t=now, ttl=60 if ok and v else 30, v=(v, bool(ok and v)))
     v, ok = _fw_cache["v"]
     need = _mm(FW_MIN)
-    stary = bool(ok and need and (_mm(v) is None or _mm(v) < need))
+    stary = bool(ok and need and _mm(v) and _mm(v) < need)
     return {"verzia": v, "pozadovana": "%d.%d" % need if need else None, "stary": stary, "nedostupne": not ok,
-            "hint": stary or (ok and not riadiaca)}
+            "hint": stary}
 
 
 def riadiaca_post(cfg, body, who, lang="sk"):
@@ -1777,7 +1777,14 @@ def profil_ha_entity(cfg, lang="sk"):
     out = [{"entity_id": r["entity_id"], "meno": str(r.get("meno") or r["entity_id"]), "stav": r.get("stav")}
            for r in rows if isinstance(r, dict) and isinstance(r.get("entity_id"), str) and r["entity_id"].startswith("sensor.")]
     out.sort(key=lambda r: r["meno"].lower())
-    return {"ok": True, "entity": out}
+    selected = {}
+    try:
+        feed = json.loads(tcq(cfg, "SELECT v FROM meta WHERE k='ha_rooms'")[0][0])
+        if 0 <= time.time() - feed["ts"] < 150:
+            selected = feed["selected"]
+    except (IndexError, ValueError, KeyError, TypeError, sqlite3.Error):
+        pass
+    return {"ok": True, "entity": out, "selected": selected}
 
 
 RESTART_DELAY = 1.0

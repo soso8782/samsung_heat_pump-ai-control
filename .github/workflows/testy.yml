@@ -116,3 +116,25 @@ jobs:
           PY
           fi
           exit $rc
+
+  release_301:
+    name: Publish v3.0.1
+    needs: [python, javascript, prehliadac]
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'soso8782/samsung_heat_pump-ai-control' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'Release 3.0.1: live Home Assistant room sensors and reliable ESP firmware warnings'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/releases/v3.0.1.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          test -s notes.md
+          gh release create v3.0.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "3.0.1 · Live Home Assistant room sensors / Živé čidlá HA" --notes-file notes.md --latest

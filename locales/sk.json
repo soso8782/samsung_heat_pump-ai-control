@@ -2742,6 +2742,7 @@
  "zariadenie.fazy": "Fázy",
  "zariadenie.fazy1": "1 fáza",
  "zariadenie.fazy3": "3 fázy",
+ "zariadenie.ha_live": "Živé čidlá HA v poradí od hlavného po záložné. Pre referenčnú izbu aj regulácia, ak sa zhoduje s výberom na ESP.",
  "zariadenie.iny_model": "Iný / neznámy model",
  "zariadenie.izby_popis": "Referenčná izba je jedna: podľa nej firmvér čerpadla posúva krivku. Pri ostatných izbách sleduje agent zadané minimum.",
  "zariadenie.j_mono": "Mono (monobloc)",

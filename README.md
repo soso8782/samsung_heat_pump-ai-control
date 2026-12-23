@@ -11,18 +11,28 @@ If this project saves you money or time, you can buy me a coffee via PayPal or K
 [![Version](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=version&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Current version 3.0.0** (18 Dec 2026) – see [CHANGELOG.md](CHANGELOG.md) for the list of changes.
+**Current version [3.0.1](docs/releases/v3.0.1.md)** · 23 Dec 2026 · [Change history](CHANGELOG.md)
 
-A home system that collects data from a **Samsung EHS** heat pump (via the NASA bus and ESPHome), evaluates energy
-consumption and COP, monitors room temperatures and uses a language model (via [OpenRouter](https://openrouter.ai)) to
-**advise on or directly adjust the heating curve** (weather compensation curve) within safe limits. Everything runs on a small
-Linux container (LXC) using only the Python 3 standard library – no pip packages.
+Track room temperatures, electricity use and COP for a **Samsung EHS** heat pump. The overview shows measurement coverage and gaps. Diagnostics compare operation under similar conditions. An optional AI agent uses [OpenRouter](https://openrouter.ai) to suggest heating curve adjustments. In control mode it can change permitted settings within configured limits.
 
-The web UI, notifications and the AI agent are available in **Slovak and English**. The web UI language is switched with the
-SK/EN switch in the top bar; the language of notifications and of the agent is set with `UI_LANG` in `config.env` or in the
-web UI under Settings → "Language of notifications and the agent". *Slovak documentation: [README.sk.md](README.sk.md).*
+The Linux server uses Python 3.11+ and its standard library. ESPHome on an M5Stack Atom connects to the Samsung NASA bus. Switch the web interface between English and Slovak with SK/EN. Set `UI_LANG` for notifications and the agent.
 
-## Getting started with 3.0.0
+## Live Home Assistant room sensors
+
+1. In **Settings**, enter your Home Assistant URL and long-lived access token. The token stays on the heating server. For reference-room control, install [ESPHome firmware 3.0.1](esphome/README.md) and check that the ESP connects to Home Assistant.
+2. In **Settings → Device and home → Rooms**, enable live HA sensors for a room. Select up to five physical temperature sensors. Use the up arrow to put the primary sensor first. Avoid entities published by the heating application itself.
+3. Save the profile and restart services from the web interface. Reload the sensor list after the next sample. A check mark and temperature identify the collector’s latest selection. For the reference room, also check **Profil HA aktívny** on the ESP.
+
+| Situation | What happens |
+|---|---|
+| The primary sensor stops reporting valid temperatures | Every 45 seconds the collector selects the first reading between 5 and 35 °C reported by HA less than an hour ago. Fahrenheit readings are converted. |
+| You replace a sensor in an existing room | Edit the profile. For control, the reference room name must uniquely match the ESP room selection. |
+| You add a room | Monitoring only needs a profile entry. A new control room needs a matching option and fallback source in YAML. |
+| Updates stop | After about 150 seconds without a valid message, the ESP uses its original source. If that source also relies on HA, the existing safe-mode rules still apply during a full HA outage. |
+
+This feature is off by default. Reserve `sensor.kurenie_m5stack_tc_profil_v1` in HA for one bridge. Sharing it across controllers could mix their readings. HA report times may differ from physical measurement times.
+
+## Installation and first readings
 
 1. Upgrade older LXC installations as root with `bash /opt/kurenie/update.sh --ref origin/main`. Install [M5Stack firmware](esphome/README.md) separately.
 2. Open **Settings → Energy metering and building model**. Keep the estimate until you have checked the readings. For a dedicated pump meter, enter an HA power sensor in W or kW and select it as the source. Avoid the whole-house meter. Weather instruments, heater ratings and insulation date are optional.
@@ -85,6 +95,7 @@ hodinové = hourly.)
 
 | File | Purpose |
 |---|---|
+| `room_feed.py` | sensor priority, validation and reference temperature delivery through HA |
 | `collector.py` | collector from the ESP (SSE + REST, every minute) into `tc.db` |
 | `agent.py` | hourly agent run, safety limits, learning, notifications, MQTT publishing |
 | `app.py`, `ui.html`, `sw.js` | web server (http.server) and single-page app / PWA |

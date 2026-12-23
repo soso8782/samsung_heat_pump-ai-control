@@ -4,7 +4,7 @@
 
 substitutions:
   # verzia firmvéru: web ju porovná s FW_MIN v app.py; pri zmene konfigurácie, ktorú web potrebuje, ju zvýš
-  fw_verzia: "3.0.0"
+  fw_verzia: "3.0.1"
   # --- Nastavenia inštalácie: tento súbor needitujte, hodnoty prepíšte v lokálnom obale
   # m5stack-tc.local.yaml (vzor: m5stack-tc.local.example.yaml). Tu sú predvolené hodnoty.
   esp_ip: 192.168.1.199   # IP adresa ESP vo vašej sieti (ESP_URL v config.env)
@@ -384,6 +384,11 @@ interval:
               bool cerstva = !isnan(izba_t) && api::global_api_server->is_connected() &&
                              id(riadiaca_posledna_aktualizacia) != 0 &&
                              (millis() - id(riadiaca_posledna_aktualizacia)) < MAX_VEK_MS;
+
+              if (std::isfinite(id(profil_ha_teplota).state)) {
+                izba_t = id(profil_ha_teplota).state;
+                cerstva = true;
+              }
 
               // ---- BEZPEČNÝ REŽIM: dlhý výpadok izbovej teploty alebo spojenia s HA ----
               // cerstva = false znamená: aktívny zdroj (aj záložné čidlo) je NaN / nikdy nič neprišlo / 12 h ticho, alebo je API (HA)
@@ -1243,6 +1248,7 @@ select:
     restore_value: true
     on_value:
       then:
+        - lambda: id(profil_ha_teplota).publish_state(NAN);
         - script.execute: riadiaca_nastav
 
   - platform: samsung_nasa
@@ -1373,6 +1379,11 @@ script:
 # TEXTOVÉ SENZORY (Stav 3-cestného ventilu)
 #########################################################################
 text_sensor:
+  # One heartbeat per minute. Never persist a remote temperature across restarts.
+  - platform: homeassistant
+    id: profil_ha_packet
+    entity_id: sensor.kurenie_m5stack_tc_profil_v1
+    internal: true
   # Verzia firmvéru (konštanta zo substitúcie fw_verzia); číta ju web cez REST API
   - platform: template
     name: "Verzia firmvéru"
@@ -1415,6 +1426,10 @@ text_sensor:
 # BINÁRNE SENZORY (pre technickú diagnostiku cyklov)
 #########################################################################
 binary_sensor:
+  - platform: template
+    name: "Profil HA aktívny"
+    entity_category: diagnostic
+    lambda: return std::isfinite(id(profil_ha_teplota).state);
   # ON = bezpečný režim: dlho chýba použiteľná izbová teplota (alebo spojenie s HA), posun krivky sa vracia na 0 a regulácia nezapisuje
   - platform: template
     name: "Bezpečný režim aktívny"
@@ -1597,6 +1612,25 @@ sensor:
         - lambda: |-
             if (!isnan(x)) id(riadiaca_hodnota).execute(4);
  
+  - platform: template
+    id: profil_ha_teplota
+    internal: true
+    update_interval: 5s
+    lambda: |-
+      auto clock = id(homeassistant_time).now();
+      if (!clock.is_valid()) clock = id(sntp_time).now();
+      if (!clock.is_valid() || !api::global_api_server->is_connected()) return NAN;
+      const auto &packet = id(profil_ha_packet).state;
+      auto a = packet.find('|');
+      if (a == std::string::npos || a != 10) return NAN;
+      auto b = packet.find('|', a + 1);
+      if (b == std::string::npos || packet.substr(a + 1, b - a - 1) != id(riadiaca_izba).current_option()) return NAN;
+      auto ts = parse_number<uint32_t>(packet.substr(0, a));
+      auto temp = parse_number<float>(packet.substr(b + 1));
+      if (!ts || !temp || !std::isfinite(*temp) || *temp < 5 || *temp > 35) return NAN;
+      int64_t age = int64_t(clock.timestamp) - int64_t(*ts);
+      return age >= 0 && age < 150 ? *temp : NAN;
+
   # Šablónový senzor pre webserver ESP32 a Home Assistant: teplota riadiacej izby (zdroj podľa selectu „Riadiaca izba“).
   # Názov entity ostáva kvôli histórii a profilu aplikácie, aj keď je riadiaca iná izba.
   - platform: template
@@ -1611,6 +1645,7 @@ sensor:
     accuracy_decimals: 1
     update_interval: 10s
     lambda: |-
+      if (std::isfinite(id(profil_ha_teplota).state)) return id(profil_ha_teplota).state;
       auto *zdroj = id(riadiaca_zdroj);
       return zdroj != nullptr ? zdroj->state : NAN;
  

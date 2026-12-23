@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zberač dát z ESP m5stack-tc (Samsung TČ) - iba čítanie.
+"""Zberač dát z ESP m5stack-tc (Samsung TČ) a voliteľný prenos teploty cez HA.
 
 Číta Server-Sent Events z webového servera ESPHome (/events):
   - 'state' udalosti -> aktuálny stav všetkých entít
@@ -237,6 +237,29 @@ def instruments():
         time.sleep(45)
 
 
+room_snapshot = None
+
+
+def room_loop():
+    """Never delay sampling or hold a database lock while contacting HA."""
+    global room_snapshot
+    import room_feed
+    while not END or time.time() < END:
+        try:
+            profile = profil.load()
+            rooms = room_feed.enabled(profile)
+            if rooms:
+                cfg = load_cfg()
+                selected = room_feed.read(cfg, rooms)
+                room_snapshot = (int(time.time()), profile, selected)
+                room_feed.publish(cfg, profile, selected)
+            else:
+                room_snapshot = None
+        except Exception as exc:
+            print("HA rooms:", type(exc).__name__, flush=True)
+        time.sleep(45)
+
+
 def sampler():
     c = db()
     while not END or time.time() < END:
@@ -245,6 +268,13 @@ def sampler():
         if ts - last_state[0] > STALL_S:   # bez čerstvých dát neukladať staré hodnoty
             continue
         rows, health = snapshot(ts)
+        feed = room_snapshot
+        if feed and 0 <= ts - feed[0] < 150:
+            stamp, profile, selected = feed
+            import room_feed
+            room_feed.overlay(rows, health, ts, profile, selected)
+            c.execute("INSERT OR REPLACE INTO meta VALUES('ha_rooms',?)",
+                      (json.dumps({"ts": stamp, "selected": selected}),))
         c.execute("INSERT OR REPLACE INTO meta VALUES('freshness',?)", (json.dumps(health),))
         if rows:
             if trend_point and ts % 300 < SAMPLE_S:
@@ -344,7 +374,7 @@ def mqtt_room_map(p=None):
         p = profil.load() if profil is not None else None
     m = {}
     for r in (p or {}).get("izby") or []:
-        if not r.get("esp"):
+        if not r.get("esp") or r.get("ha_live"):
             continue
         for e in r.get("ha") or []:
             if e.startswith("sensor.") and e.endswith("_temperature"):
@@ -487,6 +517,8 @@ if __name__ == "__main__":
     c.commit()
     if meranie and load_cfg:
         threading.Thread(target=instruments, daemon=True).start()
+    if profil and load_cfg:
+        threading.Thread(target=room_loop, name="ha-rooms", daemon=True).start()
     threading.Thread(target=sampler, daemon=True).start()
     threading.Thread(target=snapshots, daemon=True).start()
     threading.Thread(target=rest_poll, daemon=True).start()

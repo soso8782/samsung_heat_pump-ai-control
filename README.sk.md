@@ -11,18 +11,28 @@ Ak ti projekt šetrí peniaze alebo čas, môžeš ma podporiť kávou cez PayPa
 [![Verzia](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=verzia&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Aktuálna verzia 3.0.0** (18. 12. 2026) – zoznam zmien v [CHANGELOG.md](CHANGELOG.md).
+**Aktuálna verzia [3.0.1](docs/releases/v3.0.1.md)** · 23. 12. 2026 · [História zmien](CHANGELOG.md)
 
-Domáci systém, ktorý zbiera dáta z tepelného čerpadla **Samsung EHS** (cez NASA zbernicu a ESPHome), vyhodnocuje spotrebu
-a COP, sleduje teploty v izbách a pomocou jazykového modelu (cez [OpenRouter](https://openrouter.ai)) **radí alebo priamo
-nastavuje ekvitermickú krivku** v bezpečných mantineloch. Všetko beží na malom Linux kontajneri (LXC), iba so štandardnou
-knižnicou Pythonu 3 – žiadne pip balíčky.
+Sleduj teploty izieb, spotrebu a COP tepelného čerpadla **Samsung EHS**. V prehľade vidíš, ktoré údaje sú merané a kde chýbajú vzorky. Diagnostika porovnáva prevádzku pri podobných podmienkach. Voliteľný AI agent cez [OpenRouter](https://openrouter.ai) navrhuje zmeny ekvitermickej krivky a v režime riadenia môže upravovať povolené nastavenia v definovaných medziach.
 
-Webové rozhranie, upozornenia aj AI agent sú dostupné **po slovensky a po anglicky**. Web sa prepína tlačidlom SK/EN v hornej
-lište; jazyk upozornení a agenta sa nastavuje cez `UI_LANG` v `config.env` alebo na webe v Nastaveniach → „Jazyk upozornení
-a agenta“. *English documentation: [README.md](README.md).*
+Server beží na Linuxe v Pythone 3.11+ so štandardnou knižnicou. ESPHome na M5Stack Atom komunikuje so zbernicou Samsung NASA. Jazyk webu prepneš cez SK/EN. Jazyk upozornení a agenta určuje nastavenie `UI_LANG`.
 
-## Ako začať s verziou 3.0.0
+## Živé čidlá z Home Assistanta
+
+1. V **Nastaveniach** zadaj adresu Home Assistanta a dlhodobý token. Token zostáva na serveri kúrenia. Pre reguláciu nahraj [firmvér ESPHome 3.0.1](esphome/README.sk.md) a over pripojenie ESP k Home Assistantu.
+2. V **Nastavenia → Zariadenie a dom → Izby** zapni živé čidlá HA pre vybranú izbu. Vyber najviac päť fyzických teplotných čidiel. Šípkou posuň hlavné na prvé miesto. Vyhni sa entitám, ktoré publikuje samotná aplikácia.
+3. Ulož profil a reštartuj služby cez web. Po ďalšom zbere obnov zoznam čidiel. Značka ✓ a teplota označujú posledný výber zberača. Pre referenčnú izbu skontroluj na ESP aj **Profil HA aktívny**.
+
+| Situácia | Správanie |
+|---|---|
+| Hlavné čidlo nehlási platnú teplotu | Zberač každých 45 s skúša čidlá v poradí. Použije prvý údaj v rozsahu 5 až 35 °C, ktorý HA hlásil pred menej ako hodinou. Prepočíta aj °F. |
+| Zmeníš čidlo existujúcej izby | Stačí upraviť profil. Pri regulácii musí názov referenčnej izby jednoznačne zodpovedať výberu na ESP. |
+| Pridáš ďalšiu izbu | Na sledovanie stačí profil. Nová riadiaca izba potrebuje vlastnú možnosť a záložný zdroj v YAML. |
+| Prenos sa preruší | Po približne 150 s bez platnej správy ESP použije pôvodný zdroj. Keď aj ten závisí od HA, pri úplnom výpadku platia pôvodné pravidlá bezpečného režimu. |
+
+Funkcia je predvolene vypnutá. Pre jeden most rezervuj v HA entitu `sensor.kurenie_m5stack_tc_profil_v1`. Zdieľanie tej istej entity medzi viacerými regulátormi môže zmiešať ich merania. Čas posledného hlásenia v HA nemusí zodpovedať času fyzického merania.
+
+## Inštalácia a prvé merania
 
 1. Na staršej inštalácii v LXC spusti ako root `bash /opt/kurenie/update.sh --ref origin/main`. Firmvér M5Stack sa inštaluje [samostatne](esphome/README.sk.md).
 2. V **Nastaveniach → Meranie energie a model domu** nechaj odhad, kým neoveríš zdroje. Ak máš samostatný elektromer TČ, zadaj entitu príkonu v jednotkách W alebo kW a vyber ju ako zdroj. Nepouži spotrebu celého domu. Voliteľne doplň výkony dohrevov, snímače počasia a dátum zateplenia.
@@ -78,6 +88,7 @@ Home Assistant (izby, kontakty, elektromer) <──WS/REST/MQTT──> agent.py 
 
 | Súbor | Účel |
 |---|---|
+| `room_feed.py` | výber čidiel podľa priority a prenos teploty referenčnej izby cez HA |
 | `collector.py` | zberač z ESP (SSE + REST, každú minútu) do `tc.db` |
 | `agent.py` | hodinový beh agenta, mantinely, učenie, upozornenia, MQTT publikovanie |
 | `app.py`, `ui.html`, `sw.js` | webový server (http.server) a jednostránková aplikácia / PWA |

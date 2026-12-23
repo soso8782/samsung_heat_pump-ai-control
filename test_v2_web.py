@@ -347,7 +347,7 @@ class Nesulad(Tmp):
 
     def test_firmver(self):
         need = app._mm(app.FW_MIN)
-        for fw, stary in (("%d.%d.0" % (need[0], need[1] + 1), False), ("%d.%d.9" % need, False), ("1.0.0", True), (None, True)):
+        for fw, stary in (("%d.%d.0" % (need[0], need[1] + 1), False), ("%d.%d.9" % need, False), ("1.0.0", True), (None, False), ("3.0.1-local", False)):
             app._fw_cache.update(t=0.0, ttl=0, v=None)
             with mock.patch.object(app.urllib.request, "urlopen", side_effect=self._esp("Spálňa", fw)):
                 f = app.firmver_info(self.cfg, {"stav": "x"})
@@ -374,8 +374,8 @@ class Nesulad(Tmp):
             self.assertIs(app.zalozne_get(self.cfg, ent=app.BEZPECNY_ENT), False)
 
     def test_firmver_hint_bez_riadiacej_a_nedostupne(self):
-        with mock.patch.object(app.urllib.request, "urlopen", side_effect=self._esp("x", "9.9.9")):
-            self.assertTrue(app.firmver_info(self.cfg, None)["hint"])      # ESP odpovedá, ale select nemá
+        with mock.patch.object(app.urllib.request, "urlopen", side_effect=self._esp("x", "3.0.1-local")):
+            self.assertFalse(app.firmver_info(self.cfg, None)["hint"])      # ESP odpovedá, ale select nemá
         app._fw_cache.update(t=0.0, ttl=0, v=None)
         with mock.patch.object(app.urllib.request, "urlopen", side_effect=OSError("down")):
             f = app.firmver_info(self.cfg, None)

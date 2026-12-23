@@ -3227,7 +3227,8 @@ function pwRenderEsp() {
 function pwRenderRooms() {
   const rs = PW.p.izby;
   pwEl("pwrooms").innerHTML = rs.map((r, i) => {
-    const chips = (r.ha || []).map((id, j) => `<span class="pwchip"><span>${esc(id)}</span><button type="button" data-act="ha-del" data-i="${i}" data-j="${j}" aria-label="${esc(t("zariadenie.odobrat_senzor", {id}))}">×</button></span>`).join("");
+    const active = r.ha_live && PW.ha?.selected?.[r.kluc];
+    const chips = (r.ha || []).map((id, j) => `<span class="pwchip"><span>${j+1}. ${esc(id)}${active && active[1] === id ? " ✓ " + esc(String(active[0])) + " °C" : ""}</span>${j ? '<button type="button" data-act="ha-up" data-i="'+i+'" data-j="'+j+'" aria-label="'+esc(t("zariadenie.posunut_vyssie"))+'">↑</button>' : ''}<button type="button" data-act="ha-del" data-i="${i}" data-j="${j}" aria-label="${esc(t("zariadenie.odobrat_senzor", {id}))}">×</button></span>`).join("");
     return `<div class="pwroom" data-i="${i}"><div class="pwroomhead"><label class="pwref"><input type="radio" name="pwref" data-pw="r:${i}:ref"${r.referencna ? " checked" : ""}>${t("zariadenie.referencna_izba")}</label>` +
       `<span class="pwbtns"><button type="button" class="btn sm ico" data-act="room-up" data-i="${i}" aria-label="${esc(t("zariadenie.posunut_vyssie"))}"${i === 0 ? " disabled" : ""}>↑</button>` +
       `<button type="button" class="btn sm ico" data-act="room-down" data-i="${i}" aria-label="${esc(t("zariadenie.posunut_nizsie"))}"${i === rs.length - 1 ? " disabled" : ""}>↓</button>` +
@@ -3236,7 +3237,7 @@ function pwRenderRooms() {
       `<div class="form"><label for="pwr${i}k">${t("zariadenie.r_kluc")}${r._old ? t("zariadenie.nemenny") : ""}</label><input type="text" id="pwr${i}k" maxlength="21" value="${esc(r.kluc)}"${r._old ? " readonly" : ""} spellcheck="false" autocapitalize="off" data-pw="r:${i}:kluc" data-path="izby[${i}].kluc"></div>` +
       `<div class="form"><label for="pwr${i}e">${t("zariadenie.r_entita")}</label><select id="pwr${i}e" data-pw="r:${i}:esp" data-path="izby[${i}].esp">${pwOpts(r.esp)}</select></div>` +
       `<div class="form"><label for="pwr${i}m">${t("zariadenie.r_min")}</label><input type="number" id="pwr${i}m" step="0.5" inputmode="decimal" value="${r.referencna ? "" : esc(r.min ?? "")}" placeholder="${esc(r.referencna ? t("zariadenie.riadi_cerpadlo") : t("zariadenie.napr_21"))}"${r.referencna ? " disabled" : ""} data-pw="r:${i}:min" data-path="izby[${i}].min"></div></div>` +
-      `<div class="form"><label for="pwr${i}h">${t("zariadenie.r_senzory")}</label>${chips ? `<div class="pwchips">${chips}</div>` : `<div class="sub">${t("zariadenie.ziadny_senzor")}</div>`}` +
+      `<div class="form"><label><input type="checkbox" data-pw="r:${i}:live"${r.ha_live ? " checked" : ""}> ${esc(t("zariadenie.ha_live"))}</label><label for="pwr${i}h">${t("zariadenie.r_senzory")}</label>${chips ? `<div class="pwchips">${chips}</div>` : `<div class="sub">${t("zariadenie.ziadny_senzor")}</div>`}` +
       `<input type="text" id="pwr${i}h" list="pwhalist" placeholder="${esc(t("zariadenie.sensor_ph"))}" spellcheck="false" autocapitalize="off" data-pw="r:${i}:haadd"${(r.ha || []).length >= 5 ? " disabled" : ""}></div></div>`; }).join("");
   const nav = PW.esp && PW.esp.navrh && Array.isArray(PW.esp.navrh.izby) ? PW.esp.navrh.izby.filter(x => !rs.some(r => r.esp === x.esp)) : [];
   const b = pwEl("pwroomesp"); b.hidden = !nav.length; b.textContent = t("zariadenie.doplnit_izby_n", {n: nav.length});
@@ -3277,7 +3278,7 @@ function pwBuild() {
   const pl = JSON.parse(JSON.stringify(PW.p)), z = pl.zariadenie;
   z.vykon_kw = pwNum(z.vykon_kw) ?? z.vykon_kw; z.fazy = Number(z.fazy) || 3;
   pl.izby = pl.izby.map(r => ({kluc: String(r.kluc || "").trim(), nazov: String(r.nazov || "").trim(), esp: r.esp || "", referencna: !!r.referencna,
-    min: r.referencna ? null : pwNum(r.min), ha: (r.ha || []).slice(0, 5)}));
+    min: r.referencna ? null : pwNum(r.min), ha_live: !!r.ha_live, ha: (r.ha || []).slice(0, 5)}));
   const ci = (pl.mantinely.ciel_izby || []).map(pwNum), m = {ciel_izby: ci};
   for (const [k] of PW_LIM) if (PW.lim[k].custom) m[k] = PW.lim[k].v.map(pwNum);
   pl.mantinely = m;
@@ -3353,6 +3354,7 @@ function pwOnInput(e) {
     else if (a[2] === "esp") r.esp = t.value;
     else if (a[2] === "min") r.min = t.value;
     else if (a[2] === "ref") { PW.p.izby.forEach((x, j) => { x.referencna = j === i; if (!x.referencna && (x.min == null || x.min === "")) x.min = 21; }); pwRenderRooms(); }
+    else if (a[2] === "live") r.ha_live = t.checked;
     else if (a[2] === "haadd") { if (!isChange) return; const id = t.value.trim();
       if (!id) return;
       if (!/^sensor\.[A-Za-z0-9_]+$/.test(id)) { t.classList.add("bad"); return; }
@@ -3381,6 +3383,7 @@ function pwClick(e) {
   if (act === "room-del") { if (rs.length < 2 || !rs[i]) return; const was = rs[i].referencna; rs.splice(i, 1); if (was) rs[0].referencna = true; pwRenderRooms(); return; }
   if (act === "room-up" && i > 0) { [rs[i - 1], rs[i]] = [rs[i], rs[i - 1]]; pwRenderRooms(); return; }
   if (act === "room-down" && i < rs.length - 1) { [rs[i + 1], rs[i]] = [rs[i], rs[i + 1]]; pwRenderRooms(); return; }
+  if (act === "ha-up") { const h = rs[i].ha, j = Number(b.dataset.j); [h[j-1], h[j]] = [h[j], h[j-1]]; pwRenderRooms(); return; }
   if (act === "ha-del") { const r = rs[i]; if (r && r.ha) { r.ha.splice(Number(b.dataset.j), 1); pwRenderRooms(); } return; }
 }
 $("#profsettings").addEventListener("input", pwOnInput);

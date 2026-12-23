@@ -94,4 +94,10 @@ Izbové teploty (pole `esp` v izbách profilu) môžu pochádzať z ľubovoľné
 z Home Assistantu cez `platform: homeassistant`). Alternatíva: v profile nechaj `esp` prázdne a použi len HA senzory
 (pole `ha`) – izba potom nemá živú hodnotu z ESP, ale história a štatistiky z HA fungujú.
 
+## Živé čidlá HA vo verzii 3.0.1
+
+Zachovaj lokálny YAML s vlastnými entitami aj `secrets.yaml`. Nahraď základný balík, skompiluj lokálny YAML a nahraj ho do ESP. Ak máš balík vložený priamo v hlavnom súbore, aktualizuj vložený obsah. Samotná aktualizácia servera firmvér nezmení.
+
+Po [nastavení profilu](../README.sk.md) over čas na ESP, pripojenie cez šifrované API HA, hodnotu **Profil HA aktívny** a sledovanú teplotu. Server zapisuje do `sensor.kurenie_m5stack_tc_profil_v1` čas, presný názov možnosti a °C. ESP každých päť sekúnd kontroluje názov, čas a rozsah. Pri neplatnom pakete alebo veku aspoň 150 sekúnd použije pôvodné čidlo. Zachovaj ho aj pri používaní profilu.
+
 **Riadiaca izba.** Select „Riadiaca izba“ v `m5stack-tc.yaml` určuje, podľa ktorého čidla beží izbová regulácia; web ho prepína kliknutím na izbu v karte Izby (správca). Aplikácia páruje možnosť s izbou podľa názvu – „<názov izby>“ alebo „<názov izby> (<čidlo>)“, ak má izba viac čidiel. Pri pridaní izby/čidla doplň možnosť do selectu aj vetvu v skripte `riadiaca_nastav` (rovnaké poradie) a čidlu daj `id` a `on_value` ako ostatným.

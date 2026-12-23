@@ -217,6 +217,8 @@ def validate(p, lang="sk"):
                     err.append(tr("srv.profil.izba_min", lang, i=i, lo="%g" % ABS_ROOM_TARGET[0], hi="%g" % ABS_ROOM_TARGET[1]))
                 outr.append({"kluc": k, "nazov": str(r.get("nazov") or k).strip()[:40], "esp": str(r.get("esp") or "").strip()[:120],
                              "referencna": bool(r.get("referencna")), "min": mnv, "ha": _strlist(r.get("ha"))[:5]})
+                if r.get("ha_live") is True and outr[-1]["ha"]:
+                    outr[-1]["ha_live"] = True
             refs = [r for r in outr if r.get("referencna")]
             if outr and len(refs) != 1:
                 err.append(tr("srv.profil.izby_referencna", lang))
@@ -370,6 +372,12 @@ def target_defaults(p=None):
     return {r["kluc"]: {"min": r["min"] if r["min"] is not None else 21.0} for r in p["izby"] if not r.get("referencna")}
 
 
+def live_name(r):
+    # Keep historical room series where possible. Do not mask device telemetry.
+    name = r.get("esp", "")
+    return name if name.startswith("Izba ") and "(" not in name else "HA • " + r["kluc"]
+
+
 def esp_s(p=None):
     """Mapa ako pôvodné common.S."""
     p = _p(p)
@@ -378,7 +386,9 @@ def esp_s(p=None):
     m = {"vonku": e["vonku"], ref: e["sledovana"], "ciel": e["ciel_akt"], "posun": e["posun"], "wl": e["wl"], "tw2": e["tw2"],
          "tw1": e["tw1"], "dt": e["dt"], "freq": e["freq"], "prikon": e["prikon"], "bojler": e["tuv"], "pwm": e["pwm"]}
     for r in p["izby"]:
-        if r["esp"]:
+        if r.get("ha_live") and r["kluc"] != ref:
+            m[r["kluc"]] = live_name(r)
+        elif r["esp"]:
             m[r["kluc"] + "_z" if r["kluc"] == ref else r["kluc"]] = r["esp"]
     m.update({"chyba": e["chyba"], "spotreba": e["kwh_den"]})
     return {k: v for k, v in m.items() if v}
@@ -391,7 +401,9 @@ def esp_tc(p=None):
     ref = reference_room(p)
     m = {"vonku": e["vonku"], "ciel": e["ciel_akt"], ref: e["sledovana"]}
     for r in p["izby"]:
-        if r["kluc"] != ref and r["esp"]:
+        if r["kluc"] != ref and r.get("ha_live"):
+            m[r["kluc"]] = live_name(r)
+        elif r["kluc"] != ref and r["esp"]:
             m[r["kluc"]] = r["esp"]
     m.update({"tw2": e["tw2"], "tw1": e["tw1"], "wl": e["wl"], "dt": e["dt"], "tuv": e["tuv"], "tuv_ciel": e["tuv_ciel"],
               "freq": e["freq"], "kwh": e["kwh_den"], "prikon": e["prikon"], "chyba": e["chyba"], "flow": e["flow"]})

@@ -2742,6 +2742,7 @@
  "zariadenie.fazy": "Phases",
  "zariadenie.fazy1": "1 phase",
  "zariadenie.fazy3": "3 phases",
+ "zariadenie.ha_live": "Use live HA sensors in priority order. Also control the reference room when it matches the ESP selection.",
  "zariadenie.iny_model": "Other / unknown model",
  "zariadenie.izby_popis": "There is only one reference room: the pump firmware shifts the curve according to it. For the other rooms the agent watches the minimum you enter.",
  "zariadenie.j_mono": "Mono (monobloc)",

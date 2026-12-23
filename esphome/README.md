@@ -96,4 +96,10 @@ Room temperatures (the `esp` field of the rooms in the profile) can come from an
 from Home Assistant via `platform: homeassistant`). Alternative: leave `esp` empty in the profile and use only HA sensors
 (the `ha` field) – the room then has no live value from the ESP, but the history and statistics from HA work.
 
+## Live HA sensors in 3.0.1
+
+Keep your local wrapper, entity overrides and `secrets.yaml`. Replace the base package, compile the wrapper and flash the ESP. If the package is inline, update the embedded content. A server update alone does not flash the bridge.
+
+After [configuring the profile](../README.md), verify the ESP clock, encrypted HA API connection, **Profil HA aktívny** and the monitored temperature. The server writes a timestamp, exact option name and °C to `sensor.kurenie_m5stack_tc_profil_v1`. Every five seconds the ESP checks the name, time and range. Invalid messages or readings at least 150 seconds old restore the original sensor. Keep that sensor configured.
+
 **Reference room.** The “Riadiaca izba” select in `m5stack-tc.yaml` decides which sensor the room control follows; the web switches it when an admin clicks a room in the Rooms card. The app pairs an option with a room by name – “<room name>” or “<room name> (<sensor>)” when the room has several sensors. When adding a room/sensor, add the option to the select and a branch to the `riadiaca_nastav` script (same order), and give the sensor an `id` and `on_value` like the others.

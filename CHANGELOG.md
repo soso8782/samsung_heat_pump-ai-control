@@ -2,6 +2,13 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] – 2026-12-23
+
+- Výber až piatich živých teplotných čidiel HA na izbu, zmena priority a zobrazenie posledného použitého čidla.
+- Voliteľný prenos teploty referenčnej izby cez HA s kontrolou veku, rozsahu a zhody miestnosti. Pri výpadku preberá reguláciu pôvodný zdroj ESP.
+- Opravené falošné hlásenie o staršom firmvéri pri nedostupnom výbere izby alebo neznámej verzii.
+- [Postup aktualizácie a poznámky k vydaniu / Upgrade and release notes](docs/releases/v3.0.1.md)
+
 ## [3.0.0] – 2026-12-18
 
 ### Pridané
