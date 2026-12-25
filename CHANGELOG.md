@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [3.0.2] – 2026-12-25
+
+- [Návod na 30-dňové prihlásenie v Cloudflare Access pre iPhone](docs/releases/v3.0.2.md). Bez zmien riadenia a firmvéru.
+
 ## [3.0.1] – 2026-12-23
 
 - Výber až piatich živých teplotných čidiel HA na izbu, zmena priority a zobrazenie posledného použitého čidla.

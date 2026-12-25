@@ -11,7 +11,7 @@ If this project saves you money or time, you can buy me a coffee via PayPal or K
 [![Version](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=version&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Current version [3.0.1](docs/releases/v3.0.1.md)** · 23 Dec 2026 · [Change history](CHANGELOG.md)
+**Current version [3.0.2](docs/releases/v3.0.2.md)** · 25 Dec 2026 · [Change history](CHANGELOG.md)
 
 Track room temperatures, electricity use and COP for a **Samsung EHS** heat pump. The overview shows measurement coverage and gaps. Diagnostics compare operation under similar conditions. An optional AI agent uses [OpenRouter](https://openrouter.ai) to suggest heating curve adjustments. In control mode it can change permitted settings within configured limits.
 
@@ -19,7 +19,7 @@ The Linux server uses Python 3.11+ and its standard library. ESPHome on an M5Sta
 
 ## Live Home Assistant room sensors
 
-1. In **Settings**, enter your Home Assistant URL and long-lived access token. The token stays on the heating server. For reference-room control, install [ESPHome firmware 3.0.1](esphome/README.md) and check that the ESP connects to Home Assistant.
+1. In **Settings**, enter your Home Assistant URL and long-lived access token. The token stays on the heating server. For reference-room control, install [ESPHome firmware 3.0.2](esphome/README.md) and check that the ESP connects to Home Assistant.
 2. In **Settings → Device and home → Rooms**, enable live HA sensors for a room. Select up to five physical temperature sensors. Use the up arrow to put the primary sensor first. Avoid entities published by the heating application itself.
 3. Save the profile and restart services from the web interface. Reload the sensor list after the next sample. A check mark and temperature identify the collector’s latest selection. For the reference room, also check **Profil HA aktívny** on the ESP.
 
@@ -75,7 +75,7 @@ For future updates use **Settings → About → Check GitHub for updates** as ad
 - **Cost forecast and season** – forecast to the end of the month and season, season report normalized by degree days.
 - **Notifications** – Web Push (PWA on iPhone/Android) and an HA webhook: heat pump error, backup heater, window open while
   heating, credit, …
-- **Login** – administrator password, optionally Cloudflare Tunnel + Access (JWT verification), admin/user roles.
+- **Login** – administrator password, optionally Cloudflare Tunnel + Access (JWT verification), admin/user roles. [Set a longer Access session on iPhone](docs/releases/v3.0.2.md#english).
 - **Statistics** – hourly database, compressor cycles, faults, comparisons, export.
 - **Maintenance** – `update.sh` (safe update from git with rollback on failure), ESP firmware version in the web UI, CI tests on GitHub.
 

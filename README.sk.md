@@ -11,7 +11,7 @@ Ak ti projekt šetrí peniaze alebo čas, môžeš ma podporiť kávou cez PayPa
 [![Verzia](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=verzia&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Aktuálna verzia [3.0.1](docs/releases/v3.0.1.md)** · 23. 12. 2026 · [História zmien](CHANGELOG.md)
+**Aktuálna verzia [3.0.2](docs/releases/v3.0.2.md)** · 25. 12. 2026 · [História zmien](CHANGELOG.md)
 
 Sleduj teploty izieb, spotrebu a COP tepelného čerpadla **Samsung EHS**. V prehľade vidíš, ktoré údaje sú merané a kde chýbajú vzorky. Diagnostika porovnáva prevádzku pri podobných podmienkach. Voliteľný AI agent cez [OpenRouter](https://openrouter.ai) navrhuje zmeny ekvitermickej krivky a v režime riadenia môže upravovať povolené nastavenia v definovaných medziach.
 
@@ -19,7 +19,7 @@ Server beží na Linuxe v Pythone 3.11+ so štandardnou knižnicou. ESPHome na M
 
 ## Živé čidlá z Home Assistanta
 
-1. V **Nastaveniach** zadaj adresu Home Assistanta a dlhodobý token. Token zostáva na serveri kúrenia. Pre reguláciu nahraj [firmvér ESPHome 3.0.1](esphome/README.sk.md) a over pripojenie ESP k Home Assistantu.
+1. V **Nastaveniach** zadaj adresu Home Assistanta a dlhodobý token. Token zostáva na serveri kúrenia. Pre reguláciu nahraj [firmvér ESPHome 3.0.2](esphome/README.sk.md) a over pripojenie ESP k Home Assistantu.
 2. V **Nastavenia → Zariadenie a dom → Izby** zapni živé čidlá HA pre vybranú izbu. Vyber najviac päť fyzických teplotných čidiel. Šípkou posuň hlavné na prvé miesto. Vyhni sa entitám, ktoré publikuje samotná aplikácia.
 3. Ulož profil a reštartuj služby cez web. Po ďalšom zbere obnov zoznam čidiel. Značka ✓ a teplota označujú posledný výber zberača. Pre referenčnú izbu skontroluj na ESP aj **Profil HA aktívny**.
 
@@ -71,7 +71,7 @@ Funkcia je predvolene vypnutá. Pre jeden most rezervuj v HA entitu `sensor.kure
 - **Zdravie čerpadla** – trendy COP, odmrazovania, prietoku a cyklovania pri rovnakom počasí s upozornením na zhoršenie.
 - **Odhad nákladov a sezóna** – odhad do konca mesiaca a sezóny, prehľad sezóny prepočítaný na dennostupne.
 - **Upozornenia** – Web Push (PWA na iPhone/Android) a HA webhook: chyba TČ, dohrev, okno otvorené pri kúrení, kredit, …
-- **Prihlásenie** – heslo pre správcu, voliteľne Cloudflare Tunnel + Access (overenie JWT), role admin/user.
+- **Prihlásenie** – heslo pre správcu, voliteľne Cloudflare Tunnel + Access (overenie JWT), role admin/user. [Predĺženie prihlásenia na iPhone](docs/releases/v3.0.2.md#slovenčina).
 - **Štatistiky** – hodinová databáza, cykly kompresora, poruchy, porovnania, export.
 - **Údržba** – `update.sh` (bezpečná aktualizácia z gitu s návratom pri chybe), verzia firmvéru ESP vo webe, testy v CI na GitHube.
 
