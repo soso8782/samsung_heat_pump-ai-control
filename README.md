@@ -19,7 +19,7 @@ The Linux server uses Python 3.11+ and its standard library. ESPHome on an M5Sta
 
 ## Live Home Assistant room sensors
 
-1. In **Settings**, enter your Home Assistant URL and long-lived access token. The token stays on the heating server. For reference-room control, install [ESPHome firmware 3.0.2](esphome/README.md) and check that the ESP connects to Home Assistant.
+1. In **Settings**, enter your Home Assistant URL and long-lived access token. The token stays on the heating server. For reference-room control, install [ESPHome firmware 3.0.1](esphome/README.md) and check that the ESP connects to Home Assistant.
 2. In **Settings → Device and home → Rooms**, enable live HA sensors for a room. Select up to five physical temperature sensors. Use the up arrow to put the primary sensor first. Avoid entities published by the heating application itself.
 3. Save the profile and restart services from the web interface. Reload the sensor list after the next sample. A check mark and temperature identify the collector’s latest selection. For the reference room, also check **Profil HA aktívny** on the ESP.
 

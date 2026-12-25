@@ -19,7 +19,7 @@ Server beží na Linuxe v Pythone 3.11+ so štandardnou knižnicou. ESPHome na M
 
 ## Živé čidlá z Home Assistanta
 
-1. V **Nastaveniach** zadaj adresu Home Assistanta a dlhodobý token. Token zostáva na serveri kúrenia. Pre reguláciu nahraj [firmvér ESPHome 3.0.2](esphome/README.sk.md) a over pripojenie ESP k Home Assistantu.
+1. V **Nastaveniach** zadaj adresu Home Assistanta a dlhodobý token. Token zostáva na serveri kúrenia. Pre reguláciu nahraj [firmvér ESPHome 3.0.1](esphome/README.sk.md) a over pripojenie ESP k Home Assistantu.
 2. V **Nastavenia → Zariadenie a dom → Izby** zapni živé čidlá HA pre vybranú izbu. Vyber najviac päť fyzických teplotných čidiel. Šípkou posuň hlavné na prvé miesto. Vyhni sa entitám, ktoré publikuje samotná aplikácia.
 3. Ulož profil a reštartuj služby cez web. Po ďalšom zbere obnov zoznam čidiel. Značka ✓ a teplota označujú posledný výber zberača. Pre referenčnú izbu skontroluj na ESP aj **Profil HA aktívny**.
 
