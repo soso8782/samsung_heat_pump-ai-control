@@ -77,13 +77,34 @@ const Insights = (()=>{
       ${text(269,45,number(loop.tw2,"°C"),"hot")+text(269,95,number(v.prietok??loop.flow,"l/min"))+text(269,146,number(loop.tw1,"°C"),"cold")}
     </svg>`;
   }
+  function validationChart(points) {
+    if (!points?.length) return "";
+    const data=points.slice(-48), temps=data.flatMap(p=>[p.actual,p.predicted]);
+    const lo=Math.min(...temps)-0.1, hi=Math.max(...temps)+0.1;
+    const line=(key,color)=>`<polyline fill="none" stroke="${color}" stroke-width="2" points="${data.map((p,i)=>[40+550*i/Math.max(1,data.length-1),105-95*(p[key]-lo)/(hi-lo)].join(",")).join(" ")}"/>`;
+    return `<p class="sub"><span style="color:#159d93">●</span> ${label("plan_actual")} · <span style="color:#df8526">●</span> ${label("plan_predicted")}</p>
+      <svg viewBox="0 0 600 120" width="100%" role="img" aria-label="${esc(label("plan_validation"))}">
+      <g fill="currentColor" font-size="12"><text x="0" y="15">${f(hi,1)}°</text><text x="0" y="108">${f(lo,1)}°</text></g>
+      ${line("actual","#159d93")}${line("predicted","#df8526")}</svg>`;
+  }
+  function simulation(p) {
+    if (!p) return "";
+    const title=`<h3>${label("plan_title")}</h3>`;
+    if(p.status!=="ok") return title+note("plan_"+p.status);
+    return title+note("plan_info")+grid(tile("plan_target",p.target,"°C"),tile("cost",p.cost,"€",2),
+      tile("plan_baseline",p.baseline_cost,"€",2),tile("plan_mae",p.mae,"°C",2))+
+      validationChart(p.validation)+`<details><summary>${label("plan_hours")}</summary>`+
+      table(["plan_time","outdoor","plan_price","plan_kw","plan_room","cost"],p.hours.map(h=>[
+        new Date(h.ts*1000).toLocaleTimeString(LOCALE,{hour:"2-digit",minute:"2-digit"}),number(h.outdoor,"°C"),
+        number(h.price,"€/kWh",3),number(h.kw,"kW",2),number(h.room,"°C"),number(h.cost,"€",3)]))+"</details>";
+  }
   function drawModel(d) {
     const h=d.house, z=d.trend;
     const units=Object.fromEntries([...DIAG_PRIMARY,...DIAG_DETAIL,["odchylka","Hz"]].map(([key,u])=>[key,u]));
     $("#trendInfo").innerHTML=note("baseline",{days:z.days})+(z.metrics.length?
       table(["sensor","reference","recent","samples","state"],z.metrics.map(m=>[esc(label(m.key)),number(m.base,units[m.key]),number(m.actual,units[m.key]),m.n,badge(label(m.alert?"deviation":"normal"),m.alert?"stale":"ok")])):note("waiting"))+note("trends_info");
     $("#houseInfo").innerHTML=grid(tile("loss",h.loss,"W/K"),tile("lift",h.lift,"kWh/°C"),tile("wind_effect",h.wind,"kWh/h",2),tile("sun_effect",h.sun,"kWh/h",2))+
-      note("model_info")+`<h3>${label("curve")}</h3>`+(h.blocked?note("blocked"):"")+
+      note("model_info")+simulation(d.plan)+`<h3>${label("curve")}</h3>`+(h.blocked?note("blocked"):"")+
       (h.bands.length?table(["outdoor","cool","warm","water","samples","step"],h.bands.map(b=>[number(b.temp,"°C",0),number(b.cool,"°C/h",2),number(b.warm,"°C/h",2),number(b.water,"°C"),b.n,number(b.step,"°C")])):note("waiting"))+
       note("curve_info")+`<h3>${label("response")}</h3>`+
       table(["zone","cool","warm","diff"],h.rooms.map(r=>[esc(r.name),number(r.cool,"°C/h",2),number(r.warm,"°C/h",2),number(r.diff,"°C",2)]))+

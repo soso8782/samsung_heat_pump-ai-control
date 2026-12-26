@@ -708,6 +708,16 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
         <div class="btnrow" style="margin-top:10px"><button type="button" class="btn sm primary" id="modeyes" data-i18n="agent.ano_riadi">Áno, zapnúť Riadi</button><button type="button" class="btn sm" id="modeno" data-i18n="spolocne.nie">Nie</button></div>
       </div>
       <div id="modeerr" class="ferr" role="alert" hidden></div>
+      <div class="callout">
+        <b data-i18n="agent.pred_title">Prediktívne riadenie</b>
+        <p id="predStatus" class="sub" aria-live="polite"></p>
+        <div class="btnrow">
+          <button type="button" class="btn sm" id="predCheck" data-i18n="agent.pred_check">Čo by urobil teraz?</button>
+          <button type="button" class="btn sm" id="predAuto" disabled aria-pressed="false" data-i18n="agent.pred_enable">Zapnúť automatiku</button>
+        </div>
+        <div id="predNow" aria-live="polite"></div>
+        <details><summary data-i18n="agent.pred_log">História predikcií</summary><div id="predLog"></div></details>
+      </div>
       <div id="abpill" hidden></div>
       <div id="keywarn" class="callout warn" hidden data-i18n="agent.chyba_kluc">Chýba kľúč OpenRouter. Agent bez neho nevie rozhodovať. Vlož ho v Nastaveniach.</div>
       <div id="last" class="run"></div>
@@ -2794,6 +2804,7 @@ async function loadStatus() {
   Insights.refresh(curTab);
   renderAlerts(s.alerts);
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === s.mode));
+  renderPrediction(s);
   $("#keywarn").hidden = s.key_set;
   $("#keystate").textContent = s.key_set ? t("agent.kluc_nastaveny", {v: s.key_hint}) : t("agent.kluc_nenastaveny");
   if (document.activeElement !== $("#model") && !window.__modelDirty) $("#model").value = s.model;
@@ -2993,6 +3004,42 @@ $("#hours tbody").addEventListener("click", e => { if (e.target.closest("tr.det"
 $("#days tbody").addEventListener("click", e => { const tr = e.target.closest("tr[data-d]"); if (tr) { go(tr.dataset.d); $("#daybox").scrollIntoView(); } });
 document.addEventListener("toggle", async e => { const d = e.target; if (d.dataset && d.dataset.run && d.open && !d.dataset.done) { d.dataset.done = 1; const r = await api("api/run?id=" + d.dataset.run);
   d.querySelector("pre").textContent = t("agent.odpoved_modelu") + "\n" + (r.output || t("agent.ziadna")) + "\n\n" + t("agent.vstup") + "\n" + (r.input || t("agent.ziadny")); } }, true);
+function predictionRow(e) {
+  const temp = x => x == null ? "–" : f(x,2)+" °C";
+  const action = e.delta ? temp(e.target)+" → "+temp(e.target+e.delta) : e.forecast != null ? t("agent.pred_hold")+" "+temp(e.target) : "–";
+  return "<tr>"+[new Date(e.ts*1000).toLocaleString(LOCALE,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}),
+    temp(e.room), temp(e.forecast), e.kw == null ? "–" : f(e.kw,2)+" kW", action, t("agent.pred_"+e.result), e.samples ?? "–"].map(v=>"<td>"+esc(String(v))+"</td>").join("")+"</tr>";
+}
+function predictionTable(rows) {
+  if (!rows.length) return esc(t("agent.pred_empty"));
+  return '<div class="scroll"><table class="i-table"><thead><tr>'+["when","room","forecast","power","action","result","samples"].map(k=>"<th>"+esc(t("agent.pred_"+k))+"</th>").join("")+"</tr></thead><tbody>"+rows.map(predictionRow).join("")+"</tbody></table></div>";
+}
+function renderPrediction(s) {
+  const p=s.prediction, b=$("#predAuto");
+  if (!p) return;
+  b.textContent=t(p.enabled?"agent.pred_disable":"agent.pred_enable");
+  b.setAttribute("aria-pressed",String(p.enabled));
+  b.disabled=!p.enabled && (s.mode!=="control" || s.dry_run);
+  b.classList.toggle("primary",p.enabled);
+  $("#predStatus").textContent=t(p.pending?"agent.pred_pending":s.mode==="off"?"agent.pred_off":p.enabled&&!s.dry_run?"agent.pred_on":"agent.pred_learning");
+  $("#predLog").innerHTML=predictionTable(p.events);
+}
+async function predictionRequest(preview) {
+  const b=$(preview?"#predCheck":"#predAuto"), enable=!statusData.prediction.enabled;
+  if (!preview && enable && !confirm(t("agent.pred_confirm"))) return;
+  b.disabled=true;
+  const box=$("#predNow");
+  box.textContent=t("agent.bezi");
+  try {
+    const r=preview ? await api("api/prediction/preview",{}) : await api("api/prediction",{enabled:enable});
+    if (r.error) { box.textContent=r.error; return; }
+    box.innerHTML=preview?predictionTable([r]):"";
+    if (!preview) await loadStatus();
+  } catch(e) { box.textContent=t("agent.pred_error"); }
+  finally { b.disabled=false; if (statusData?.prediction) renderPrediction(statusData); }
+}
+$("#predAuto").onclick=()=>predictionRequest(false);
+$("#predCheck").onclick=()=>predictionRequest(true);
 async function setMode(m) { $("#modeask").hidden = true; $("#modeerr").hidden = true; const r = await api("api/mode", {mode: m});
   if (r.error) { $("#modeerr").textContent = t("agent.rezim_zlyhal", {v: r.error}); $("#modeerr").hidden = false; return; }
   await loadStatus(); touchDay(); }

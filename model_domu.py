@@ -9,6 +9,7 @@ from statistics import median
 import abtest
 import diagnostika
 import profil
+import plan_dom
 import stats
 from common import P, REF_ROOM, ROOM_NAMES, adb
 
@@ -128,6 +129,7 @@ def report(cfg, now=None):
         pass
     with closing(adb(cfg)) as c:
         blocked = abtest.active(c)
+        plan = plan_dom.plan(cfg, c, hours, now)
     split = None
     if cfg.get("INSULATION_DATE"):
         try:
@@ -135,4 +137,4 @@ def report(cfg, now=None):
         except ValueError:
             pass
     names = {k: ROOM_NAMES[k] for k in profil.room_keys(P)}
-    return {"house": learn(hours, avg, names, REF_ROOM, split, blocked), "trend": diagnostika.compare(rows, now)}
+    return {"plan": plan, "house": learn(hours, avg, names, REF_ROOM, split, blocked), "trend": diagnostika.compare(rows, now)}

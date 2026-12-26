@@ -511,10 +511,23 @@ class Http(Tmp):
     def test_admin_only(self):
         for m, p in (("GET", "/api/profil"), ("GET", "/api/profil/esp_entity"), ("GET", "/api/profil/ha_entity"), ("POST", "/api/profil"),
                      ("POST", "/api/profil/predvoleny"), ("POST", "/api/restart"), ("GET", "/api/energia"),
-                     ("GET", "/api/model-domu"), ("GET", "/api/meranie"), ("POST", "/api/meranie"),
+                     ("POST", "/api/prediction"), ("POST", "/api/prediction/preview"), ("GET", "/api/model-domu"), ("GET", "/api/meranie"), ("POST", "/api/meranie"),
                      ("GET", "/api/update"), ("POST", "/api/update/check"), ("POST", "/api/update")):
             self.assertEqual(self.req(m, p, self.user, {} if m == "POST" else None)[0], 403, p)
             self.assertEqual(self.req(m, p, None, {} if m == "POST" else None)[0], 401, p)
+
+    def test_prediction_switch(self):
+        def toggle(value):
+            return self.req("POST", "/api/prediction", self.admin, {"enabled":value})[0]
+        self.assertEqual(toggle(True), 400)
+        self.assertEqual(self.req("POST", "/api/mode", self.admin, {"mode":"control"})[0],200)
+        self.assertEqual(toggle("true"),400)
+        self.assertEqual(toggle(True),200)
+        self.assertEqual(self.req("POST","/api/prediction/preview",self.admin,{})[1]["result"],"history")
+        self.assertEqual(self.req("POST","/api/mode",self.admin,{"mode":"advise"})[0],200)
+        c=adb(self.cfg)
+        self.assertEqual(app.get_state(c,"prediction_auto"),"0")
+        c.close()
 
     def test_offline_model_list(self):
         previous = [{"id": "test/model"}]

@@ -344,11 +344,22 @@ def main():
         rec = agent.run_once(cfg2, c, "advise", False)
         RES["run:nokey"] = {"status": rec["status"], "error": rec["error"]}
         # 8) vrátenie zmeny
-        aid = c.execute("SELECT rowid FROM actions WHERE entity=? AND applied=1 ORDER BY ts DESC, rowid DESC LIMIT 1", (n_c,)).fetchone()[0]
-        for k, v in list(ESP_VALS.items()):
-            pass
-        ESP_VALS[n_c] = cur[n_c] + 1
-        RES["undo"] = list(agent.undo(cfg, c, aid, LANG))
+        # Dry runs above never persist actions. Exercise a separate real write and undo
+        # with an in-memory ESP setter so this fixture never performs network IO.
+        cfg_real = dict(cfg, DRY_RUN="0")
+        actual_value = cur[n_c] + 1
+        ESP_VALS[n_c] = cur[n_c]
+        def fake_esp_set(cfg_, name, value):
+            ESP_VALS[name] = float(value)
+            return 200
+        with mock.patch.object(agent, "esp_set_number", fake_esp_set):
+            agent.esp_set_number(cfg_real, n_c, "%g" % actual_value)
+            back = agent.num(agent.esp_get(cfg_real, "number", n_c).get("value"))
+            assert back == actual_value
+            c.execute("INSERT INTO actions(ts,entity,old,new,reason,applied,result) VALUES(?,?,?,?,?,?,?)",
+                        (NOW, n_c, cur[n_c], actual_value, "fixture confirmed write", 1, "confirmed"))
+            aid = c.execute("SELECT last_insert_rowid()").fetchone()[0]
+            RES["undo"] = list(agent.undo(cfg_real, c, aid, LANG))
         # 9) učenie a týždenný súhrn
         LABEL[0] = "learn"
         RES["learn"] = agent.learn(cfg, c)

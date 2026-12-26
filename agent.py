@@ -10,7 +10,7 @@ Režimy (tabuľka state, kľúč mode):  off = nič nerobí, advise = len radí,
 """
 import datetime, json, re, socket, sqlite3, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 import profil
-import diagnostika
+import diagnostika, predikcia, sys
 from common import (P, REF_NAME, REF_ROOM, ROOM_NAMES, ROOMS, S, SETTINGS, TARGET_ROOMS, adb, balance, cfg_int, day_bounds, day_summary,
                     dhw_intervals, get_state, get_targets, hour_stats, is_dry, load_cfg, local_midnight, set_state, tcq)
 import abtest, asistent, contacts, dhw, interventions, notify, temps, zdravie, tarifa, utlm
@@ -959,6 +959,22 @@ def num(v):
         return None
 
 
+def readback_number(cfg, name, expected, attempts=3):
+    """Retry transient ESP readback failures; return (confirmed, latest_value, read_error)."""
+    back, error = None, None
+    for i in range(attempts):
+        try:
+            back = num(esp_get(cfg, "number", name).get("value"))
+            error = None
+            if back is not None and abs(back - expected) < 1e-6:
+                return True, back, None
+        except Exception as e:
+            error = e
+        if i + 1 < attempts:
+            time.sleep(2)
+    return False, back, error
+
+
 def read_now(cfg):
     cur, errs = {}, 0
     for dom, name in READ_NOW:
@@ -1203,12 +1219,16 @@ def check_action(c, a, cur, now, lang="sk"):
         return None, tr("srv.check.nochange", lang)
     if new > old and name in RAISE_CURVE:
         try:
-            if contacts.season(c) == "leto":
+            season = contacts.season(c)
+            if season not in ("leto", "zima"):
+                return None, tr("srv.check.unavailable", lang)
+            if season == "leto":
                 return None, tr("srv.check.summer", lang)
-            if contacts.season(c) == "zima" and max(contacts.open_minutes_sensor(c, now - 7200, now, now=now).values() or [0]) >= 15:
+            if max(contacts.open_minutes_sensor(c, now - 7200, now, now=now).values() or [0]) >= 15:
                 return None, tr("srv.check.window", lang)
         except Exception:
             traceback.print_exc()
+            return None, tr("srv.check.unavailable", lang)
     # vrátená zmena (a samotné vrátenie) sa do limitu "raz za N hodín" nepočíta
     last = c.execute("SELECT max(ts) FROM actions WHERE entity=? AND applied=1 AND coalesce(undone,0)=0 AND coalesce(reason,'')!=?",
                      (name, UNDO_REASON)).fetchone()[0]
@@ -1403,24 +1423,32 @@ def run_once(cfg, c, mode, forced=False, reasons=None, pre=None):
             elif applied >= MAX_ACTIONS_PER_RUN:
                 res["poznamka"] = tr("srv.run.max_actions", hl, n=MAX_ACTIONS_PER_RUN)
             else:
-                try:
+                if dry:
                     esp_set_number(cfg, name, ("%g" % new))
-                    if dry:
-                        ok, back = True, new   # DRY_RUN: nič sa neposlalo, overenie sa považuje za úspešné
-                    else:
-                        time.sleep(5)
-                        back = num(esp_get(cfg, "number", name).get("value"))
-                        ok = back is not None and abs(back - new) < 1e-6
-                    res["vykonane"] = ok
-                    if ok:
-                        res["poznamka"] = ((tr("srv.run.dry", hl) if dry else tr("srv.run.written", hl)) + " " + note).strip()
+                    applied += 1
+                    res["stav_zapisu"] = "simulated"
+                    res["poznamka"] = (tr("srv.run.dry", hl) + " " + note).strip()
+                else:
+                    try:
                         applied += 1
-                        cur[name] = new
+                        esp_set_number(cfg, name, ("%g" % new))
+                    except Exception as e:
+                        res["stav_zapisu"] = "failed"
+                        res["poznamka"] = tr("srv.run.write_err", hl, e=e)
                     else:
-                        res["poznamka"] = (tr("srv.run.unconfirmed", hl, back=back) + " " + note).strip()
-                except Exception as e:
-                    res["poznamka"] = tr("srv.run.write_err", hl, e=e)
-            if name in ALLOWED:
+                        ok, back, read_error = readback_number(cfg, name, new)
+                        if ok:
+                            res["stav_zapisu"] = "confirmed"
+                            res["vykonane"] = True
+                            res["poznamka"] = (tr("srv.run.written", hl) + " " + note).strip()
+                            cur[name] = new
+                        elif read_error:
+                            res["stav_zapisu"] = "pending"
+                            res["poznamka"] = tr("srv.run.unconfirmed", hl, back=back)
+                        else:
+                            res["stav_zapisu"] = "failed"
+                            res["poznamka"] = (tr("srv.run.unconfirmed", hl, back=back) + " " + note).strip()
+            if name in ALLOWED and not dry:
                 cu = c.execute("INSERT INTO actions(ts,entity,old,new,reason,applied,result) VALUES(?,?,?,?,?,?,?)",
                                (int(now), name, old, new if new is not None else num(a.get("hodnota")), reason,
                                 1 if res["vykonane"] else 0, res["poznamka"]))
@@ -1459,6 +1487,8 @@ def undo(cfg, c, action_id, lang="sk"):
         aid = int(action_id)
     except (TypeError, ValueError):
         return False, tr("srv.agent.u_cislo", lang)
+    if is_dry(cfg):
+        return False, tr("srv.agent.u_nevykonana", lang)
     r = c.execute("SELECT rowid, ts, entity, old, new, reason, applied, coalesce(undone,0) FROM actions WHERE rowid=?", (aid,)).fetchone()
     if not r:
         return False, tr("srv.agent.u_neexistuje", lang)
@@ -1484,18 +1514,13 @@ def undo(cfg, c, action_id, lang="sk"):
         return False, tr("srv.agent.u_zmenila", lang, cur=curv, exp=new)
     try:
         esp_set_number(cfg, name, "%g" % old)
-        if is_dry(cfg):
-            ok = True
-        else:
-            time.sleep(5)
-            back = num(esp_get(cfg, "number", name).get("value"))
-            ok = back is not None and abs(back - old) < 1e-6
+        ok, back, read_error = readback_number(cfg, name, old)
     except Exception as e:
         return False, tr("srv.agent.u_zapis", lang, err=e)
     now = int(time.time())
     c.execute("INSERT INTO actions(ts,entity,old,new,reason,applied,result) VALUES(?,?,?,?,?,?,?)",
               (now, name, new, old, UNDO_REASON, 1 if ok else 0,
-               (tr("srv.run.dry", i18n.home_lang(cfg)) if is_dry(cfg) else tr("srv.run.written", i18n.home_lang(cfg))) + "; " + tr("srv.run.undo_of", i18n.home_lang(cfg), n=aid) if ok
+               "reverted; " + tr("srv.run.undo_of", i18n.home_lang(cfg), n=aid) if ok
                else tr("srv.run.unconfirmed_short", i18n.home_lang(cfg))))
     if ok:
         c.execute("UPDATE actions SET undone=1 WHERE rowid=?", (aid,))
@@ -2087,6 +2112,7 @@ def watchdog_tick(cfg, c, wd, now=None):
     safe(lambda: zdravie.tick(cfg, c, now, notify_))
     if zdravie.enabled(cfg):
         safe(lambda: diagnostika.tick(cfg, c, now, notify_))
+    safe(lambda: predikcia.tick(cfg, c, now, sys.modules[__name__]))
     safe(lambda: tarifa.tick(cfg, c, now))
     safe(lambda: suhrn_run(cfg, c, now))
     safe(lambda: abtest.tick(cfg, c, now))

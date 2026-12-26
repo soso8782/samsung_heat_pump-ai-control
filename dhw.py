@@ -5,7 +5,7 @@ V najteplejšom 2-hodinovom okne dňa (10:00-16:00 podľa predpovede) zvýši "C
 na konci okna vráti pôvodnú hodnotu. Jediná entita, ktorú tento modul zapisuje, je "Cieľová teplota TÚV" v rozsahu 40-52 °C.
 Zápis ide VÝLUČNE cez agent.esp_set_number() (ten rešpektuje DRY_RUN). Volá sa z watchdogu každú minútu: tick().
 """
-import json, re, time, urllib.request
+import json, re, time, traceback, urllib.request
 import abtest, notify, tarifa
 import i18n
 from i18n import tr
@@ -229,17 +229,19 @@ def start_boost(cfg, c, w, lang="sk"):
     new = min(base + T_STEP, T_MAX)
     set_state(c, "dhw_base", base)
     set_state(c, "dhw_boost_value", new)
-    set_state(c, "dhw_done", marker)
+    set_state(c, "dhw_pending", "boost")
+    set_state(c, "dhw_boosted", "1")
     try:
         good = _write_target(cfg, new)
     except Exception as e:
         _log_action(c, base, new, tr("srv.dhw.reason_up", i18n.home_lang(cfg)), 0, tr("srv.run.write_err", i18n.home_lang(cfg), e=e))
-        set_state(c, "dhw_boosted", "0")
         return tr("srv.dhw.zapis_chyba", lang, err=e)
-    set_state(c, "dhw_boosted", "1")    # aj pri nepotvrdenom zápise: na konci okna sa hodnota vráti
-    _log_action(c, base, new, "%s %s-%s" % (tr("srv.dhw.reason_up", i18n.home_lang(cfg)), w["start"], w["end"]), 1 if good else 0,
+    if good:
+        set_state(c, "dhw_pending", "")
+        set_state(c, "dhw_done", marker)
+    _log_action(c, base, new, "%s %s-%s" % (tr("srv.dhw.reason_up", i18n.home_lang(cfg)), w["start"], w["end"]), 1 if good and not is_dry(cfg) else 0,
                 _result(cfg, good))
-    return tr("srv.dhw.prihriate", lang, base=base, new=new)
+    return tr("srv.dhw.prihriate", lang, base=base, new=new) if good else tr("srv.dhw.caka_cielovy", lang)
 
 
 def restore(cfg, c, why, lang="sk"):
@@ -249,20 +251,24 @@ def restore(cfg, c, why, lang="sk"):
     if base is None or not (T_MIN <= base <= T_MAX):
         set_state(c, "dhw_boosted", "0")
         return tr("srv.dhw.nie_je_co", lang)
+    set_state(c, "dhw_pending", "restore")
     ag = _agent()
     cur = None if is_dry(cfg) else _num(ag.esp_get(cfg, "number", ENT_TARGET).get("value"))
     if not is_dry(cfg) and cur is None:
         raise RuntimeError(tr("srv.dhw.cielovy_precitat_znova", lang))
     if is_dry(cfg) or bv is None or abs(cur - bv) < 1e-6:
         good = _write_target(cfg, base)
-        _log_action(c, bv, base, "%s (%s)" % (tr("srv.dhw.reason_down", i18n.home_lang(cfg)), _why(why, i18n.home_lang(cfg))), 1 if good else 0,
+        _log_action(c, bv, base, "%s (%s)" % (tr("srv.dhw.reason_down", i18n.home_lang(cfg)), _why(why, i18n.home_lang(cfg))), 1 if good and not is_dry(cfg) else 0,
                     _result(cfg, good))
+        if not good:
+            return tr("srv.dhw.cielovy_precitat_znova", lang)
         res = tr("srv.dhw.vratene", lang, base=base, why=_why(why, lang))
     else:
         _log_action(c, cur, cur, "%s (%s)" % (tr("srv.dhw.reason_down", i18n.home_lang(cfg)), _why(why, i18n.home_lang(cfg))), 0,
                     tr("srv.dhw.zmenil_pouzivatel", i18n.home_lang(cfg), cur=cur))
         res = tr("srv.dhw.ponechane", lang, cur=cur)
     set_state(c, "dhw_boosted", "0")
+    set_state(c, "dhw_pending", "")
     return res
 
 
@@ -313,7 +319,6 @@ def manual_start(cfg, c, target, who, now=None, lang="sk"):
     if last is not None and now - last < MANUAL_GAP_S:
         return False, tr("srv.dhw.dalsi", lang, n=max(1, int((MANUAL_GAP_S - (now - last) + 59) // 60)))
     was_boosted = get_state(c, "dhw_boosted", "0") == "1"
-    old_until = get_state(c, "dhw_manual_until", "")
     if was_boosted and _num(get_state(c, "dhw_base")) is not None:
         base = _num(get_state(c, "dhw_base"))
     else:
@@ -325,22 +330,23 @@ def manual_start(cfg, c, target, who, now=None, lang="sk"):
             return False, tr("srv.dhw.ciel_precitat", lang)
     if t <= base:
         return False, tr("srv.dhw.vyssia", lang, base=i18n.dec(_fmt(base), lang))
-    old_bv = get_state(c, "dhw_boost_value", "")
     set_state(c, "dhw_base", base)
     set_state(c, "dhw_boost_value", t)
     set_state(c, "dhw_manual_until", int(now + MANUAL_MAX_S))
     set_state(c, "dhw_manual_last", int(now))
+    set_state(c, "dhw_pending", "manual")
+    set_state(c, "dhw_boosted", "1")
     reason = tr("srv.dhw.reason_manual", i18n.home_lang(cfg), who=who)
     try:
         good = _write_target(cfg, t)
     except Exception as e:
-        set_state(c, "dhw_boost_value", old_bv)
-        set_state(c, "dhw_manual_until", old_until)
-        set_state(c, "dhw_boosted", "1" if was_boosted else "0")
         _log_action(c, base, t, reason, 0, tr("srv.run.write_err", i18n.home_lang(cfg), e=e))
         return False, tr("srv.dhw.zapis_zlyhal", lang, err=e)
-    set_state(c, "dhw_boosted", "1")    # aj pri nepotvrdenom zápise: na konci sa hodnota vráti
-    _log_action(c, base, t, reason, 1 if good else 0, _result(cfg, good))
+    if good:
+        set_state(c, "dhw_pending", "")
+    _log_action(c, base, t, reason, 1 if good and not is_dry(cfg) else 0, _result(cfg, good))
+    if not good:
+        return False, tr("srv.dhw.cielovy_precitat_znova", lang)
     text = tr("srv.dhw.spusteny", lang, t=i18n.dec(_fmt(t), lang), until=time.strftime("%H:%M", time.localtime(now + MANUAL_MAX_S)))
     if is_dry(cfg):
         text += tr("srv.dhw.testovacie", lang)
@@ -354,9 +360,11 @@ def manual_stop(cfg, c, who, lang="sk"):
     base = _num(get_state(c, "dhw_base"))
     try:
         restore(cfg, c, "zastavené z webu (%s)" % who, lang)
-    except RuntimeError as e:
+    except Exception as e:
         return False, tr("srv.dhw.stop_chyba", lang, err=e)
     set_state(c, "dhw_manual_until", "")
+    if get_state(c, "dhw_pending", "") == "restore":
+        return False, tr("srv.dhw.cielovy_precitat_znova", lang)
     return True, tr("srv.dhw.zastaveny", lang, base=i18n.dec(_fmt(base), lang) if base is not None else "?")
 
 
@@ -380,7 +388,7 @@ def set_target_manual(cfg, c, value, who, lang="sk"):
     except Exception as e:
         _log_action(c, old, v, reason, 0, tr("srv.run.write_err", i18n.home_lang(cfg), e=e))
         return False, tr("srv.dhw.zapis_zlyhal", lang, err=e)
-    _log_action(c, old, v, reason, 1 if good else 0, _result(cfg, good))
+    _log_action(c, old, v, reason, 1 if good and not is_dry(cfg) else 0, _result(cfg, good))
     if not good:
         return False, tr("srv.dhw.nepotvrdit", lang)
     return True, tr("srv.dhw.ciel_je", lang, v=i18n.dec(_fmt(v), lang))
@@ -434,6 +442,43 @@ def tick(cfg, c, now=None):
     boosted = get_state(c, "dhw_boosted", "0") == "1"
     on = enabled(c)
     inw = in_window(w, now)
+    pending = get_state(c, "dhw_pending", "")
+    if boosted and pending:
+        try:
+            if pending == "boost" and (not on or not inw):
+                return tr("srv.dhw.t_koniec_okna", lang, res=restore(cfg, c, "koniec okna", lang))
+            if pending == "restore":
+                res = restore(cfg, c, "koniec okna", lang)
+                if get_state(c, "dhw_pending", "") != "restore":
+                    set_state(c, "dhw_manual_until", "")
+                return tr("srv.dhw.t_koniec_okna", lang, res=res)
+            until = _num(get_state(c, "dhw_manual_until", ""))
+            if pending == "manual" and until is not None and now >= until:
+                res = restore(cfg, c, "koniec času ohrevu", lang)
+                set_state(c, "dhw_manual_until", "")
+                return tr("srv.dhw.t_manual_koniec", lang, res=res)
+            target = _num(get_state(c, "dhw_boost_value"))
+            base = _num(get_state(c, "dhw_base"))
+            cur = None if is_dry(cfg) else _num(_agent().esp_get(cfg, "number", ENT_TARGET).get("value"))
+            if not is_dry(cfg) and (cur is None or target is None or base is None):
+                return tr("srv.dhw.cielovy_precitat_znova", lang)
+            if not is_dry(cfg) and abs(cur - target) >= 1e-6:
+                # The readback no longer shows our target. Do not overwrite a
+                # possible manual change; finish this window and leave the device untouched.
+                set_state(c, "dhw_pending", "")
+                set_state(c, "dhw_boosted", "0")
+                if pending == "boost" and w:
+                    set_state(c, "dhw_done", "%s %s" % (w["date"], w["start"]))
+                if pending == "manual":
+                    set_state(c, "dhw_manual_until", "")
+                return tr("srv.dhw.ponechane", lang, cur=cur if cur is not None else "?")
+            set_state(c, "dhw_pending", "")
+            if pending == "boost" and w:
+                set_state(c, "dhw_done", "%s %s" % (w["date"], w["start"]))
+            return tr("srv.dhw.t_prihriate_caka", lang)
+        except Exception:
+            traceback.print_exc()
+            return tr("srv.dhw.cielovy_precitat_znova", lang)
     if boosted:
         if _num(get_state(c, "dhw_manual_until", "")) is not None:
             return _tick_manual(cfg, c, now, lang)

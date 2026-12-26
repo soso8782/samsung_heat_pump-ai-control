@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
-import profil
+import profil, predikcia
 import i18n
 import asistent, diagnostika, utlm
 import aktualizacia, energia, model_domu
@@ -190,6 +190,7 @@ def status(cfg, role="admin", email=None, lang="sk"):
     out["retention_days"] = cfg_int(cfg, "RETENTION_FULL_DAYS", 60, 1, 3650)
     out["runs_today_llm"] = c.execute("SELECT count(*) FROM runs WHERE ts>=? AND status='ok' AND coalesce(model,'')!=''", (mid,)).fetchone()[0]
     out["runs_today_rutina"] = c.execute("SELECT count(*) FROM runs WHERE ts>=? AND status='rutina'", (mid,)).fetchone()[0]
+    out["prediction"] = predikcia.status(c)
     out["dry_run"] = is_dry(cfg)
     out["ui_lang"] = i18n.home_lang(cfg)
     try:
@@ -2391,11 +2392,21 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200 if ok else 400, {"ok": True, "message": msg} if ok else {"error": msg})
             c = adb(cfg)
             try:
+                if u.path == "/api/prediction/preview":
+                    return self.send(200, predikcia.preview(cfg, c, _agent_mod))
+                if u.path == "/api/prediction":
+                    enable = body.get("enabled")
+                    if type(enable) is not bool or (enable and (get_state(c, "mode") != "control" or is_dry(cfg))):
+                        return self.send(400, {"error": tr("srv.app.neplatny_rezim", lang)})
+                    set_state(c, "prediction_auto", "1" if enable else "0")
+                    return self.send(200, {"enabled": enable})
                 if u.path == "/api/mode":
                     m = body.get("mode")
                     if m not in MODES:
                         return self.send(400, {"error": tr("srv.app.neplatny_rezim", lang)})
                     old = get_state(c, "mode", "advise")
+                    if m != "control":
+                        set_state(c, "prediction_auto", "0")
                     set_state(c, "mode", m)
                     c.execute("INSERT INTO runs(ts,mode,status,stav,summary,actions) VALUES(?,?,?,?,?,?)",
                               (int(time.time()), m, "info", None, tr("srv.app.rezim_log", i18n.home_lang(cfg), old=old, new=m), "[]"))
