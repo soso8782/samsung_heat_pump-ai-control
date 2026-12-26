@@ -94,6 +94,10 @@ Izbové teploty (pole `esp` v izbách profilu) môžu pochádzať z ľubovoľné
 z Home Assistantu cez `platform: homeassistant`). Alternatíva: v profile nechaj `esp` prázdne a použi len HA senzory
 (pole `ha`) – izba potom nemá živú hodnotu z ESP, ale história a štatistiky z HA fungujú.
 
+## Chybový kód TČ vo firmvéri 3.1.1
+
+M5Stack každých 60 sekúnd žiada hodnotu registra `0x8235`. Každá prijatá odpoveď vrátane opakovanej nuly obnoví časovač cez `on_raw_value` pred filtrovaním rovnakých hodnôt. Ak 180 sekúnd nepríde odpoveď, senzor **Chybový kód TČ** ostane nedostupný až do ďalšej správy. Po aktualizácii over hodnotu aj po štyroch minútach. Nedostupný údaj sa nikdy nenahrádza nulou.
+
 ## Živé čidlá HA vo verzii 3.0.1
 
 Zachovaj lokálny YAML s vlastnými entitami aj `secrets.yaml`. Nahraď základný balík, skompiluj lokálny YAML a nahraj ho do ESP. Ak máš balík vložený priamo v hlavnom súbore, aktualizuj vložený obsah. Samotná aktualizácia servera firmvér nezmení.

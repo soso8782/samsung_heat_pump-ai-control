@@ -96,6 +96,10 @@ Room temperatures (the `esp` field of the rooms in the profile) can come from an
 from Home Assistant via `platform: homeassistant`). Alternative: leave `esp` empty in the profile and use only HA sensors
 (the `ha` field) – the room then has no live value from the ESP, but the history and statistics from HA work.
 
+## Heat pump error code in firmware 3.1.1
+
+The M5Stack requests register `0x8235` every 60 seconds. Each response, including repeated zeros, refreshes the timeout through `on_raw_value` before duplicate readings are filtered. After 180 seconds without a response, **Chybový kód TČ** becomes unavailable until the next message. Check the reading again four minutes after updating. Missing data is never converted to zero.
+
 ## Live HA sensors in 3.0.1
 
 Keep your local wrapper, entity overrides and `secrets.yaml`. Replace the base package, compile the wrapper and flash the ESP. If the package is inline, update the embedded content. A server update alone does not flash the bridge.

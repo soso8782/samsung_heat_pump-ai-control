@@ -4,7 +4,7 @@
 
 substitutions:
   # verzia firmvéru: web ju porovná s FW_MIN v app.py; pri zmene konfigurácie, ktorú web potrebuje, ju zvýš
-  fw_verzia: "3.0.1"
+  fw_verzia: "3.1.1"
   # --- Nastavenia inštalácie: tento súbor needitujte, hodnoty prepíšte v lokálnom obale
   # m5stack-tc.local.yaml (vzor: m5stack-tc.local.example.yaml). Tu sú predvolené hodnoty.
   esp_ip: 192.168.1.199   # IP adresa ESP vo vašej sieti (ESP_URL v config.env)
@@ -643,6 +643,14 @@ interval:
                 snprintf(buf, sizeof(buf), "Kúrenie beží (%.1f °C)", izba_t);
               }
               stav(buf);
+
+  # Vonkajšia jednotka nemusí pravidelne hlásiť nezmenený kód.
+  # Pri strate odpovedí ostáva v platnosti timeout 180 s.
+  - interval: 60s
+    startup_delay: 30s
+    then:
+      - samsung_nasa.request_read:
+          id: [tc_error_raw]
 
   # FSV body krivky - TČ ich neposiela sama, čítajú sa na požiadanie
   - interval: 30min
@@ -1816,14 +1824,29 @@ sensor:
     filters:
       - timeout: 180s
  
+  # NASA pridáva filter delta, ktorý môže zahodiť aj opakovanú platnú nulu.
+  # Časovač preto obnovuje každá prijatá správa ešte pred týmto filtrom.
   - platform: samsung_nasa
     nasa_device_id: outdoor_unit
+    id: tc_error_raw
+    internal: true
+    message: 0x8235
+    on_raw_value:
+      then:
+        - sensor.template.publish:
+            id: tc_error_code
+            state: !lambda 'return x;'
+
+  - platform: template
+    id: tc_error_code
     name: "Chybový kód TČ"
+    update_interval: never
+    accuracy_decimals: 0
+    icon: mdi:alert
     web_server:
       sorting_group_id: g_diag
       sorting_weight: 1
     entity_category: diagnostic
-    message: 0x8235
     filters:
       - timeout: 180s
 
