@@ -53,7 +53,8 @@ def report(cfg, a, b):
              "coverage": {"minutes": 0, "eligible_minutes": 0, "fraction": 0.0,
                           "target_minutes": 0, "thermostat_minutes": 0},
              "signals": [], "hits": [], "false_positives": [], "pending": [], "lead_time_seconds": [],
-             "evaluation": {"signals": 0, "hits": 0, "false_positives": 0, "pending": 0, "hit_rate": None}}
+             "evaluation": {"signals": 0, "hits": 0, "false_positives": 0, "pending": 0, "hit_rate": None,
+                            "detected_restarts": 0, "missed_restarts": 0, "recall": None}}
     if b <= a or not stats.TC.get("freq"):
         return empty
     tc = stats._tc(cfg)
@@ -135,6 +136,20 @@ def report(cfg, a, b):
             item.update({"outcome": "hit", "restart_ts": future, "lead_time_seconds": lead})
             hits.append(item)
             leads.append(lead)
+    observed_restarts = set()
+    for signal in signals:
+        i = bisect.bisect_right(starts, signal["ts"])
+        if i < len(starts) and starts[i] <= signal["ts"] + HORIZON_S:
+            observed_restarts.add(starts[i])
+    evaluable_restarts = [
+        ts for ts in starts if a + HORIZON_S <= ts < b
+        and all(
+            all(key in by_ts.get(minute, {}) for key in ("freq", "tw2", "wl"))
+            for minute in range(ts - HORIZON_S, ts, 60)
+        )
+    ]
+    detected = sum(ts in observed_restarts for ts in evaluable_restarts)
+    missed = len(evaluable_restarts) - detected
     minutes = coverage
     return {"from": a, "to": b, "horizon_seconds": HORIZON_S,
             "coverage": {"minutes": minutes, "eligible_minutes": eligible,
@@ -144,4 +159,6 @@ def report(cfg, a, b):
             "lead_time_seconds": leads,
             "evaluation": {"signals": len(signals), "hits": len(hits),
                            "false_positives": len(fps), "pending": len(pending),
+                           "detected_restarts": detected, "missed_restarts": missed,
+                           "recall": detected / len(evaluable_restarts) if evaluable_restarts else None,
                            "hit_rate": round(len(hits) / (len(hits) + len(fps)), 4) if hits or fps else None}}

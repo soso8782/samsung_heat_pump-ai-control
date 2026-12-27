@@ -1078,13 +1078,21 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-nastavenia" role="tabpanel" aria-labelledby="tabl-nastavenia" hidden>
-    <div class="sgrid">
-    <section class="panel pad sgroup" id="instrumentSettings">
+    <div class="settings-nav" id="settingsNav" role="tablist" aria-label="Settings categories" data-i18n-attr="aria-label:nastavenia.kategorie">
+      <button type="button" role="tab" id="settings-tab-heating" aria-controls="settings-panel-heating" aria-selected="true" tabindex="0" data-settings-view="heating" data-i18n="nastavenia.kat_kurenie">Heating</button>
+      <button type="button" role="tab" id="settings-tab-integrations" aria-controls="settings-panel-integrations" aria-selected="false" tabindex="-1" data-settings-view="integrations" data-i18n="nastavenia.kat_integracie">Integrations</button>
+      <button type="button" role="tab" id="settings-tab-maintenance" aria-controls="settings-panel-maintenance" aria-selected="false" tabindex="-1" data-settings-view="maintenance" data-i18n="nastavenia.kat_udrzba">Maintenance</button>
+    </div>
+    <div id="settings-panel-heating" class="settings-view" role="tabpanel" aria-labelledby="settings-tab-heating"><div class="sgrid settings-cards"></div></div>
+    <div id="settings-panel-integrations" class="settings-view" role="tabpanel" aria-labelledby="settings-tab-integrations" hidden><div class="sgrid settings-cards"></div></div>
+    <div id="settings-panel-maintenance" class="settings-view" role="tabpanel" aria-labelledby="settings-tab-maintenance" hidden><div class="sgrid settings-cards"></div></div>
+    <div class="sgrid" id="settingsSource">
+    <section class="panel pad sgroup" data-settings-category="heating" id="instrumentSettings">
       <h3 data-i18n="diag.instruments"></h3><p class="sub" data-i18n="diag.explain"></p>
       <form id="instrumentForm"><div class="instrumentFields"></div>
       <div class="btnrow"><button class="btn primary" type="submit" data-i18n="diag.save"></button><span class="sub" id="instResult" role="status"></span></div></form>
     </section>
-    <section class="panel pad sgroup" id="verziasettings">
+    <section class="panel pad sgroup" data-settings-category="maintenance" id="verziasettings">
       <h3 data-i18n="nastavenia.verzia_titul">O aplikácii / Verzia</h3>
       <div id="verziainfo" class="sub" style="display:grid;gap:4px"><span data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
       <div id="updater"><div class="btnrow">
@@ -1095,7 +1103,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <div id="verziawarn" class="callout warn" hidden style="margin-top:8px" role="status"></div>
     </section>
 
-    <section class="panel pad sgroup" id="hasettings">
+    <section class="panel pad sgroup" data-settings-category="integrations" id="hasettings">
       <h3>Home Assistant</h3>
       <div class="hastat"><span class="dot" id="hadot2"></span><span id="hastat2" data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
       <p class="sub" data-i18n="nastavenia.ha_popis">Agent odtiaľ číta okenné kontakty a teplotné čidlá (len čítanie).</p>
@@ -1111,7 +1119,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup" id="haintsettings">
+    <section class="panel pad sgroup" data-settings-category="integrations" id="haintsettings">
       <h3 data-i18n="nastavenia.haint_titul">Integrácia do Home Assistanta</h3>
       <div class="hastat"><span class="dot" id="haintdot"></span><span id="haintstat"></span></div>
       <p class="sub" data-i18n="nastavenia.haint_popis">Integrácia „Samsung Heat Pump AI Control“ (custom_components/samsung_heat_pump_ai_control, inštalácia cez HACS) zobrazí v Home Assistante izby, vodu, kompresor, TÚV a agenta a umožní meniť režim agenta a cieľovú teplotu. Pri pridaní integrácie zadaj adresu tejto aplikácie a kľúč.</p>
@@ -1124,7 +1132,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <span id="haintmsg" class="sub" role="status"></span>
     </section>
 
-    <section class="panel pad sgroup" id="mcpsettings">
+    <section class="panel pad sgroup" data-settings-category="integrations" id="mcpsettings">
       <h3 data-i18n="nastavenia.mcp_titul">MCP server pre Claude</h3>
       <div class="hastat"><span class="dot" id="mcpdot"></span><span id="mcpstat"></span></div>
       <p class="sub" data-i18n="nastavenia.mcp_popis">Claude (Claude Code, Claude Desktop) sa cez MCP pýta aplikácie na stav, dni, spotrebu, zásahy a behy agenta a môže agentovi poslať správu. Nastavenia čerpadla cez MCP meniť nejde. V Claude pridaj vzdialený MCP server s touto adresou a hlavičkou Authorization: „Bearer“, medzera a kľúč.</p>
@@ -1137,7 +1145,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <span id="mcpmsg" class="sub" role="status"></span>
     </section>
 
-    <section class="panel pad sgroup" id="mqsettings">
+    <section class="panel pad sgroup" data-settings-category="integrations" id="mqsettings">
       <h3 data-i18n="nastavenia.mqtt_titul">MQTT (okná priamo zo Zigbee2MQTT)</h3>
       <div class="hastat"><span class="dot grey" id="mqdot"></span><span id="mqstat" data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
       <div id="mqinfo" class="sub" style="display:grid;gap:3px;margin:4px 0 6px"></div>
@@ -1164,7 +1172,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <div id="mqwins" class="sub" data-i18n="spolocne.nacitavam_m">načítavam…</div>
     </section>
 
-    <section class="panel pad sgroup" id="cfsettings">
+    <section class="panel pad sgroup" data-settings-category="integrations" id="cfsettings">
       <h3 data-i18n="nastavenia.cf_titul">Cloudflare tunel</h3>
       <div class="hastat"><span class="dot grey" id="cfdot"></span><span id="cfstat" data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
       <div id="cfinfo" class="sub" style="display:grid;gap:3px;margin:4px 0 10px"></div>
@@ -1210,7 +1218,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form></details>
     </section>
 
-    <section class="panel pad sgroup wide" id="usersettings">
+    <section class="panel pad sgroup wide" data-settings-category="integrations" id="usersettings">
       <h3 data-i18n="nastavenia.pouzivatelia">Používatelia</h3>
       <p class="sub" data-i18n="nastavenia.pouzivatelia_popis">E-maily v tomto zozname sa dostanú cez Cloudflare Access. Správca vidí a nastavuje všetko, Používateľ vidí základné teploty a môže písať agentovi o zmene teploty.</p>
       <div class="tscroll"><table class="cmp" id="utable"><thead><tr><th style="text-align:left" data-i18n="nastavenia.email">E-mail</th><th style="text-align:left" data-i18n="nastavenia.rola">Rola</th><th></th></tr></thead><tbody><tr><td colspan="3" class="empty" data-i18n="spolocne.nacitavam">Načítavam…</td></tr></tbody></table></div>
@@ -1224,7 +1232,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="heating" class="panel pad sgroup" id="modelSettings">
       <h3 data-i18n="nastavenia.model">Model</h3>
       <form id="setform" class="form" autocomplete="off">
         <label for="apikey" style="margin-top:0"><span data-i18n="nastavenia.kluc_or">Kľúč OpenRouter</span> <span class="mut" id="keystate" style="font-weight:400"></span></label>
@@ -1259,7 +1267,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-        <section class="panel pad sgroup wide" id="profsettings">
+        <section class="panel pad sgroup wide" data-settings-category="heating" id="profsettings">
       <h3 data-i18n="zariadenie.titul">Zariadenie a dom</h3>
       <p class="sub" data-i18n="zariadenie.popis">Sprievodca nastavením tvojho tepelného čerpadla Samsung EHS, entít z ESP modulu, izieb a mantinelov agenta. Zmeny sa prejavia až po reštarte služieb.</p>
       <div class="hastat"><span class="dot grey" id="pwdot"></span><span id="pwstat" data-i18n="spolocne.nacitavam_m">načítavam…</span></div>
@@ -1312,7 +1320,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="heating" class="panel pad sgroup" id="targetSettings">
       <h3 data-i18n="nastavenia.zelane_titul">Želané teploty izieb</h3>
       <p class="sub"><span data-i18n="nastavenia.zelane_a">Najnižšia teplota, pod ktorú agent nechce nechať izbu klesnúť. </span><span id="tgrefnote">Detská</span><span data-i18n="nastavenia.zelane_b"> sa riadi cieľom v čerpadle.</span></p>
       <form id="tgform" class="form" autocomplete="off">
@@ -1321,7 +1329,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="heating" class="panel pad sgroup" id="webhookSettings">
       <h3 data-i18n="nastavenia.upozornenia">Upozornenia</h3>
       <p class="sub" data-i18n="nastavenia.upoz_popis">Dôležité udalosti sa odošlú na webhook, napríklad do Home Assistanta.</p>
       <form id="nform" class="form" autocomplete="off">
@@ -1337,7 +1345,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup" id="pushsettings">
+    <section data-settings-category="heating" class="panel pad sgroup" id="pushsettings">
       <h3 data-i18n="nastavenia.push_zariadenie">Upozornenia na tomto zariadení</h3>
       <div class="pushbox"></div>
       <div class="pdevs" id="pushdevs" hidden>
@@ -1346,7 +1354,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </div>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="heating" class="panel pad sgroup" id="nightSettings">
       <h3 data-i18n="nastavenia.utlm_titul">Nočný útlm a Preč z domu</h3>
       <p class="sub" data-i18n="nastavenia.utlm_popis">Cez noc zníži cieľ izbovej teploty a ráno ho vráti s predstihom, ktorý sa učí z histórie. Obe funkcie sú predvolene vypnuté.</p>
       <form id="utform" class="form" autocomplete="off">
@@ -1373,7 +1381,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <div class="sub" id="utinfo" style="margin-top:8px"></div>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="heating" class="panel pad sgroup" id="dhwSettings">
       <h3 data-i18n="nastavenia.ohrev_vody">Ohrev vody</h3>
       <p class="sub" data-i18n="nastavenia.ohrev_popis">V dvoch najteplejších hodinách dňa zvýši cieľ teploty vody (TÚV) o 2 °C.</p>
       <div class="swrow"><label class="sw"><input type="checkbox" id="dhwplan" aria-label="Zapnúť plánovač ohrevu vody" data-i18n-attr="aria-label:nastavenia.planovac_aria"><i></i></label><span data-i18n="nastavenia.planovac">Plánovač ohrevu vody</span></div>
@@ -1382,7 +1390,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <details style="margin-top:10px"><summary data-i18n="spolocne.ako_to_funguje">Ako to funguje</summary><p class="sub" data-i18n="nastavenia.ohrev_funguje">Po skončení okna sa cieľ vráti späť. Čerpadlo tak ohreje zásobník, keď je vonku teplejšie, a večer menej dohrieva.</p></details>
     </section>
 
-    <section class="panel pad sgroup">
+    <section data-settings-category="maintenance" class="panel pad sgroup">
       <h3 data-i18n="spolocne.heslo">Heslo</h3>
       <p class="sub" data-i18n="nastavenia.heslo_popis">Heslo chráni tento web. Po zmene sa ostatné prihlásenia zrušia.</p>
       <form id="pwform" class="form" autocomplete="off">
@@ -1396,7 +1404,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       </form>
     </section>
 
-    <section class="panel pad sgroup wide">
+    <section data-settings-category="heating" class="panel pad sgroup wide" id="limitsSettings">
       <h3 data-i18n="nastavenia.co_smie">Čo agent smie meniť</h3>
       <div id="limits" class="sub" style="display:grid;gap:4px"></div>
       <details style="margin-top:10px"><summary data-i18n="spolocne.ako_to_funguje">Ako to funguje</summary>
@@ -1532,6 +1540,54 @@ function renderBadges(s) {
   $("#bd-prehlad").hidden = !(Array.isArray(s.alerts) && s.alerts.length);
   $("#bd-analyzy").hidden = !abActive(s.abtest);
 }
+let settingsView = "heating";
+function setSettingsView(name, focus = false) {
+  const allowed = ["heating", "integrations", "maintenance"];
+  if (!allowed.includes(name)) return;
+  settingsView = name;
+  for (const key of allowed) {
+    const button = $("#settings-tab-" + key), panel = $("#settings-panel-" + key);
+    if (!button || !panel) continue;
+    const active = key === name;
+    button.setAttribute("aria-selected", active ? "true" : "false");
+    button.tabIndex = active ? 0 : -1;
+    panel.hidden = !active;
+    if (active && focus) button.focus();
+  }
+}
+function initSettingsNavigation() {
+  const source = $("#settingsSource");
+  if (!source) return;
+  for (const section of [...source.querySelectorAll(":scope > [data-settings-category]")]) {
+    $("#settings-panel-" + section.dataset.settingsCategory + " .settings-cards")?.append(section);
+  }
+  const heating = $("#settings-panel-heating .settings-cards");
+  for (const id of ["nightSettings", "targetSettings", "dhwSettings", "modelSettings", "instrumentSettings", "profsettings", "limitsSettings", "webhookSettings", "pushsettings"]) {
+    const section = $("#" + id);
+    if (section) heating.append(section);
+  }
+  source.remove();
+  const nav = $("#settingsNav");
+  $("#hanav")?.addEventListener("click", () => setSettingsView("integrations"));
+  $("#tunnav")?.addEventListener("click", () => setSettingsView("integrations"));
+  nav?.addEventListener("click", e => {
+    const button = e.target.closest("[data-settings-view]");
+    if (button) setSettingsView(button.dataset.settingsView);
+  });
+  nav?.addEventListener("keydown", e => {
+    const buttons = [...nav.querySelectorAll("[role=tab]")], current = buttons.indexOf(document.activeElement);
+    if (current < 0) return;
+    let next = current;
+    if (e.key === "ArrowRight") next = (current + 1) % buttons.length;
+    else if (e.key === "ArrowLeft") next = (current + buttons.length - 1) % buttons.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = buttons.length - 1;
+    else return;
+    e.preventDefault(); setSettingsView(buttons[next].dataset.settingsView, true);
+  });
+  setSettingsView("heating");
+}
+initSettingsNavigation();
 function showTab(id) {
   if (!TABS.includes(id) || (isUser() && !USER_TABS.includes(id)) || OFF_TABS.has(id)) id = "prehlad";
   const changed = id !== curTab; if (changed && curTab === "statistiky" && window.StatsUI) window.StatsUI.hide();
@@ -1569,11 +1625,24 @@ function loadStatsUI() {
 function route() {
   if (!authed) return;
   let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
-  let tab = "prehlad", scroll = null;
+  let tab = "prehlad", scroll = null, settingsTarget = null;
   if (TABS.includes(h)) tab = h;
-  else if (LEGACY[h]) { const [t, sc, sub] = LEGACY[h]; tab = t; scroll = sc; if (sub) setSub(sub); history.replaceState(null, "", "#" + t); }
+  else if (LEGACY[h]) {
+    const [t, sc, sub] = LEGACY[h]; tab = t; scroll = sc; if (sub) setSub(sub);
+    if (h === "ha-settings") { settingsTarget = "integrations"; scroll = "#hasettings"; }
+    history.replaceState(null, "", "#" + t);
+  } else {
+    const target = document.getElementById(h);
+    const category = target?.closest("[data-settings-category]")?.dataset.settingsCategory;
+    if (category) { tab = "nastavenia"; settingsTarget = category; scroll = "#" + h; }
+  }
+  if (tab === "nastavenia" && !settingsTarget && h === "nastavenia") settingsTarget = "heating";
   showTab(tab);
-  if (scroll) requestAnimationFrame(() => { const el = $(scroll); if (el && !el.hidden) el.scrollIntoView(); });
+  if (settingsTarget) setSettingsView(settingsTarget);
+  if (scroll) requestAnimationFrame(() => {
+    const el = $(scroll);
+    if (el) { el.closest("details")?.setAttribute("open", ""); el.scrollIntoView(); }
+  });
 }
 window.addEventListener("hashchange", route);
 /* dnešný deň zostarol (zmena režimu, správa, zásah): prekresli hneď, ak je Deň viditeľný, inak pri jeho zobrazení */
@@ -2143,7 +2212,7 @@ function renderDevice(pi) {
   const admin = ROLE === "admin";
   box.innerHTML = `<span class="dn">${esc(pi.zariadenie || (z && z.model) || t("prehlad.tc"))}</span>` +
     tags.map(t => `<span class="tag">${esc(t)}</span>`).join("") +
-    (cop ? (admin ? `<a class="tag" href="#nastavenia" id="devcfg" title="${esc(t("zariadenie.zmenit_tip"))}">${esc(cop)}</a>` : `<span class="tag">${esc(cop)}</span>`) : "");
+    (cop ? (admin ? `<a class="tag" href="#profsettings" id="devcfg" title="${esc(t("zariadenie.zmenit_tip"))}">${esc(cop)}</a>` : `<span class="tag">${esc(cop)}</span>`) : "");
   box.hidden = false;
 }
 INITS.push(() => { const a = $("#abref"), b = $("#setref"); if (a) a.textContent = refGen2(); if (b) b.textContent = refGen2(); });

@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.2.1] – 2026-12-27
+
+- Nastavenia sú rozdelené podľa úlohy. Analýza krátkych cyklov pridáva počet zmeškaných reštartov a podiel zachytených.
+
 ## [4.2.0] – 2026-12-27
 
 - Analýzy sú rozdelené podľa úlohy.

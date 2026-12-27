@@ -357,8 +357,11 @@ const Insights = (()=>{
       host.innerHTML=grid(
         tile("hits",stats.hits,"",0),tile("false_positives",stats.false_positives,"",0),
         tile("coverage_test",d.coverage?.eligible_minutes,"min",0),
+        tile("risk_detected",stats.detected_restarts,"",0),
+        tile("risk_missed",stats.missed_restarts,"",0),
+        tile("risk_recall",stats.recall==null?null:stats.recall*100,"%",0),
         tile("lead",leads.length?leads.reduce((a,b)=>a+b,0)/leads.length/60:null,"min",1)
-      )+(rows.length?table(["from","timeline_freq","curve_water_gap"],rows):note("risk_no_signals"));
+      )+note("risk_recall_help")+(rows.length?table(["from","timeline_freq","curve_water_gap"],rows):note("risk_no_signals"));
       return d;
     } catch {host.innerHTML=note("chyba");}
   }

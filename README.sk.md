@@ -11,7 +11,7 @@ Ak ti projekt šetrí peniaze alebo čas, môžeš ma podporiť kávou cez PayPa
 [![Verzia](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=verzia&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Aktuálna verzia [4.2.0](CHANGELOG.sk.md)** · 27. 12. 2026 · [Môj dom](docs/HOME.sk.md) · [História zmien](CHANGELOG.sk.md)
+**Aktuálna verzia [4.2.1](CHANGELOG.sk.md)** · 27. 12. 2026 · [Môj dom](docs/HOME.sk.md) · [História zmien](CHANGELOG.sk.md)
 
 Nový vzor konfigurácie používa `DRY_RUN=1` a angličtinu. Pre slovenské hlásenia nastav `UI_LANG=sk`. Existujúce nastavenia sa nemenia.
 

@@ -46,7 +46,8 @@ class CycleRiskTest(unittest.TestCase):
         self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF"),
                         (0, "thermostat", "off"), (300, "thermostat", "on")])
         out = cycle_risk.report(self.cfg, 0, 480)
-        self.assertEqual(out["evaluation"], {"signals": 1, "hits": 1, "false_positives": 0, "pending": 0, "hit_rate": 1.0})
+        self.assertEqual(out["evaluation"], {"signals": 1, "hits": 1, "false_positives": 0, "pending": 0, "hit_rate": 1.0,
+                                             "detected_restarts": 0, "missed_restarts": 0, "recall": None})
         self.assertEqual(out["signals"][0]["ts"], 0)
         self.assertEqual(out["hits"][0]["restart_ts"], 360)
         self.assertEqual(out["hits"][0]["lead_time_seconds"], 360)
@@ -69,6 +70,23 @@ class CycleRiskTest(unittest.TestCase):
         self.assertEqual(out["evaluation"]["hits"], 0)
         self.assertEqual(out["false_positives"], [])
         self.assertEqual(out["signals"], [])
+
+    def test_recall_counts_short_restarts_with_complete_history(self):
+        rows = {t: {"freq": 30, "tw2": 32, "wl": 36} for t in range(0, 3601, 60)}
+        rows[1800]["freq"] = 0
+        rows[2400]["freq"] = 0
+        rows[2340]["tw2"] = 36
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF")])
+        r = cycle_risk.report(self.cfg, 0, 3600)["evaluation"]
+        self.assertEqual((r["detected_restarts"], r["missed_restarts"], r["recall"]), (1, 1, .5))
+
+    def test_restart_after_data_gap_does_not_count_as_missed(self):
+        rows = {t: {"freq": 30, "tw2": 32, "wl": 36} for t in range(0, 3601, 60)}
+        rows[1800]["freq"] = 0
+        del rows[600]["wl"]
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF")])
+        r = cycle_risk.report(self.cfg, 0, 3600)["evaluation"]
+        self.assertEqual((r["detected_restarts"], r["missed_restarts"], r["recall"]), (0, 0, None))
 
     def test_empty_and_insufficient_telemetry(self):
         self.assertEqual(cycle_risk.report(self.cfg, 5, 5)["signals"], [])

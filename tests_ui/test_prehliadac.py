@@ -259,17 +259,38 @@ class Prehliadac(unittest.TestCase):
         page.set_viewport_size({"width": 1280, "height": 900})
         visit_tab(zber, page, "nastavenia")
         page.wait_for_selector("#instrumentForm select")
+        labels = {"sk-SK": ["Kúrenie", "Integrácie", "Údržba"], "en-GB": ["Heating", "Integrations", "Maintenance"]}[locale]
+        category_tabs = page.locator("#settingsNav [role=tab]")
+        self.assertEqual([x.strip() for x in category_tabs.all_text_contents()], labels)
+        self.assertEqual(page.locator("#settings-tab-heating").get_attribute("aria-selected"), "true")
+        self.assertTrue(page.locator("#nightSettings").is_visible())
+        self.assertFalse(page.locator("#hasettings").is_visible())
+        page.locator("#settings-tab-integrations").click()
+        self.assertTrue(page.locator("#hasettings").is_visible())
+        self.assertTrue(page.locator("#cfsettings").is_visible())
+        self.assertFalse(page.locator("#nightSettings").is_visible())
+        page.locator("#settings-tab-maintenance").focus()
+        page.keyboard.press("ArrowRight")
+        self.assertEqual(page.locator("#settings-tab-heating").get_attribute("aria-selected"), "true")
+        page.locator("#settings-tab-maintenance").click()
+        self.assertTrue(page.locator("#updateCheck").is_visible())
         page.click("#updateCheck")
         page.wait_for_function("document.getElementById('updateState').textContent.length > 0 && !document.getElementById('updateCheck').disabled")
         self.assertTrue(page.locator("#updateGo").is_hidden())
+        page.evaluate("location.hash = '#hasettings'")
+        page.wait_for_function("document.getElementById('settings-tab-integrations').getAttribute('aria-selected') === 'true'")
+        self.assertTrue(page.locator("#haform").is_visible())
         for width in (390, 360, 320):
             page.set_viewport_size({"width": width, "height": 844})
             dims = page.evaluate("""() => {
                 const help = document.querySelector('[data-i18n="nastavenia.haint_popis"]');
-                return [document.body.scrollWidth, document.documentElement.clientWidth, help.scrollWidth, help.clientWidth];
+                const nav = document.getElementById('settingsNav');
+                return [document.body.scrollWidth, document.documentElement.clientWidth, help.scrollWidth, help.clientWidth,
+                    nav.scrollWidth, nav.clientWidth];
             }""")
             self.assertLessEqual(dims[0], dims[1], (locale, width, dims))
             self.assertLessEqual(dims[2], dims[3], (locale, width, dims))
+            self.assertGreaterEqual(dims[4], dims[5], (locale, width, dims))
         page.set_viewport_size({"width":1280, "height":900})
         visit_extras(zber, page)
         self.finish(zber, ctx)
