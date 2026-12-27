@@ -2,6 +2,12 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] – 2026-12-27
+
+- Karta Analýzy zobrazuje pozorovanú vykurovaciu krivku a chybu na odložených hodinách.
+- Denná časová os zobrazuje historické signály krátkych cyklov.
+- Prehľad NASA zobrazuje dostupnosť meraní vrátane kandidátov pre dvojzónové zapojenie.
+
 ## [4.0.0] – 2026-12-27
 
 Pribudol voliteľný profil domu, priradenie vykurovacích okruhov, snímače rozdeľovača a analýza zón bez zásahov. [Návod](docs/HOME.sk.md).

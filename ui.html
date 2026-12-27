@@ -1000,6 +1000,15 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-analyzy" role="tabpanel" aria-labelledby="tabl-analyzy" hidden>
+    <section class="panel pad adm">
+      <h2 data-i18n="diag.curve_title"></h2>
+      <p class="sub" data-i18n="diag.advice_only"></p>
+      <div id="curveAdvice" aria-live="polite"></div>
+    </section>
+    <section class="panel pad adm">
+      <h2 data-i18n="diag.nasa_title"></h2>
+      <div id="nasaCapabilities" aria-live="polite"></div>
+    </section>
     <section class="panel pad adm" id="floorPanel" hidden>
       <div class="head"><h2 data-i18n="zariadenie.home_analysis"></h2><span class="pill p-info" data-i18n="diag.advice"></span></div>
       <div id="floorReport" aria-live="polite"></div>
@@ -1007,6 +1016,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     <section class="panel pad adm" id="timelinePanel">
       <div class="head"><h2 data-i18n="diag.timeline_title">Denná časová os</h2><label class="timeline-day"><span data-i18n="diag.timeline_day">Deň</span> <input type="date" id="timelineDay"></label></div>
       <div id="timelineCounts" class="stats diag-grid"></div><div id="timelineChart" class="timeline-chart" aria-live="polite"></div>
+      <h3 data-i18n="diag.risk_title"></h3><div id="cycleRisk" aria-live="polite"></div>
     </section>
     <section class="panel pad adm">
       <div class="head"><h2 data-i18n="diag.rad_title"></h2><span class="pill p-info" data-i18n="diag.advice"></span></div>

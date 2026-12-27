@@ -1,0 +1,82 @@
+import os
+import sqlite3
+import tempfile
+import unittest
+
+import cycle_risk
+import stats
+
+
+class CycleRiskTest(unittest.TestCase):
+    def setUp(self):
+        fd, self.path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        c = sqlite3.connect(self.path)
+        c.executescript("CREATE TABLE samples(ts INTEGER, entity TEXT, value REAL); CREATE TABLE events(ts INTEGER, entity TEXT, new TEXT, text TEXT, kind TEXT);")
+        c.close()
+        self.cfg = {"TC_DB": self.path}
+        self.old = (stats.TC.copy(), stats.VALVE, stats.DEFROST, stats.THERMOSTAT)
+        stats.TC = {"freq": "freq", "tw2": "tw2", "wl": "wl"}
+        stats.VALVE, stats.DEFROST, stats.THERMOSTAT = "valve", "defrost", "thermostat"
+        self.addCleanup(self.cleanup)
+
+    def cleanup(self):
+        stats.TC, stats.VALVE, stats.DEFROST, stats.THERMOSTAT = self.old
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(self.path + suffix):
+                os.unlink(self.path + suffix)
+
+    def put(self, rows, events=()):
+        c = sqlite3.connect(self.path)
+        c.executemany("INSERT INTO samples VALUES(?,?,?)", [(t, ent, v) for t, vals in rows.items() for ent, v in vals.items()])
+        c.executemany("INSERT INTO events VALUES(?,?,?,?,?)", [(t, ent, val, "", "") for t, ent, val in events])
+        c.commit()
+        c.close()
+
+    def test_short_restart_scored_with_past_only_target_signal(self):
+        rows = {0: {"freq": 30, "tw2": 35, "wl": 36},
+                60: {"freq": 30, "tw2": 35.2, "wl": 36},
+                120: {"freq": 30, "tw2": 35.3, "wl": 36},
+                180: {"freq": 0, "tw2": 35.0, "wl": 36},
+                240: {"freq": 0, "tw2": 34.8, "wl": 36},
+                300: {"freq": 0, "tw2": 34.5, "wl": 36},
+                360: {"freq": 30, "tw2": 35, "wl": 36},
+                420: {"freq": 0, "tw2": 35, "wl": 36}}
+        rows.update({t: {"freq": 0, "tw2": 34, "wl": 36} for t in range(480, 1861, 60)})
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF"),
+                        (0, "thermostat", "off"), (300, "thermostat", "on")])
+        out = cycle_risk.report(self.cfg, 0, 480)
+        self.assertEqual(out["evaluation"], {"signals": 1, "hits": 1, "false_positives": 0, "pending": 0, "hit_rate": 1.0})
+        self.assertEqual(out["signals"][0]["ts"], 0)
+        self.assertEqual(out["hits"][0]["restart_ts"], 360)
+        self.assertEqual(out["hits"][0]["lead_time_seconds"], 360)
+        self.assertEqual(out["coverage"]["fraction"], 1.0)
+
+    def test_dhw_and_defrost_short_starts_are_not_outcomes(self):
+        rows = {0: {"freq": 25, "tw2": 35, "wl": 36},
+                60: {"freq": 0, "tw2": 35, "wl": 36},
+                120: {"freq": 0, "tw2": 35, "wl": 36},
+                180: {"freq": 0, "tw2": 35, "wl": 36},
+                240: {"freq": 25, "tw2": 35, "wl": 36},
+                300: {"freq": 25, "tw2": 35, "wl": 36},
+                360: {"freq": 0, "tw2": 35, "wl": 36},
+                420: {"freq": 0, "tw2": 35, "wl": 36},
+                480: {"freq": 25, "tw2": 35, "wl": 36}}
+        rows.update({t: {"freq": 0, "tw2": 34, "wl": 36} for t in range(540, 2401, 60)})
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "ON"),
+                        (120, "defrost", "OFF"), (120, "valve", "Tank"), (300, "valve", "Tank")])
+        out = cycle_risk.report(self.cfg, 0, 600)
+        self.assertEqual(out["evaluation"]["hits"], 0)
+        self.assertEqual(out["false_positives"], [])
+        self.assertEqual(out["signals"], [])
+
+    def test_empty_and_insufficient_telemetry(self):
+        self.assertEqual(cycle_risk.report(self.cfg, 5, 5)["signals"], [])
+        self.put({0: {"freq": 20, "tw2": 35}})
+        out = cycle_risk.report(self.cfg, 0, 60)
+        self.assertEqual(out["coverage"]["eligible_minutes"], 0)
+        self.assertEqual(out["evaluation"]["signals"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

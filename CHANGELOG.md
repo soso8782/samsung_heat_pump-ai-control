@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] – 2026-12-27
+
+- Analytics shows the observed heating curve and its holdout error.
+- The daily timeline shows historical short-cycle warnings.
+- The NASA inventory shows reading availability and candidates for dual-zone installations.
+
 ## [4.0.0] – 2026-12-27
 
 Adds optional building data, heating zones, manifold sensors, read-only analysis and an offline simulation. [Setup guide](docs/HOME.md).

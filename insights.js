@@ -184,8 +184,10 @@ const Insights = (()=>{
     if(!input||!host)return;
     if(!input.value){const n=new Date();input.value=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;}
     host.innerHTML=note("timeline_loading");
+    const day=input.value;
     try{
-      const d=await api("api/analyzy/casova-os?day="+encodeURIComponent(input.value));
+      const [d,risk]=await Promise.all([api("api/analyzy/casova-os?day="+encodeURIComponent(day)),cycleRisk(day)]);
+      if(input.value!==day)return;
       const c=d.cycles||{}, names=["defrost","dhw","normal","short","repeated","unknown"];
       $("#timelineCounts").innerHTML=names.map(k=>tile("timeline_"+k,c[k]||0,"",0)).join("");
       const colors={freq:"#58a6ff",water_target:"#f2cc60",water_actual:"#3fb950",return:"#bc8cff"};
@@ -206,6 +208,10 @@ const Insights = (()=>{
       const labels=["freq","water_target","water_actual","return"].map(k=>`<span><i style="background:${colors[k]}"></i>${esc(label("timeline_"+k))}${k==="freq"?"":" (°C)"}</span>`).join("");
       let allEvents=[...(d.events||[]),...((c.events||[]).map(e=>({...e,kind:"start_"+(e.kind||"unknown")})))];
       let marks=allEvents.map(e=>{let x=L+(e.ts-d.from)/span*(W-L-R);let col=e.kind==="defrost"||e.kind==="start_defrost"?"#ef5350":e.kind==="thermostat"?"#e8a838":"#d29922";return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${col}" stroke-dasharray="3 3"><title>${hm(e.ts)} ${esc(label("timeline_"+e.kind.replace("start_","")))} ${esc(String(e.value??""))}</title></line>`;}).join("");
+      marks+=(risk?.signals||[]).map(e=>{
+        const x=L+(e.ts-d.from)/span*(W-L-R);
+        return `<circle cx="${x}" cy="${T+5}" r="4" fill="#c084fc"><title>${hm(e.ts)} · ${esc(label("risk_title"))}</title></circle>`;
+      }).join("");
       marks+=(d.radiators||[]).map(e=>{let x=L+(e.ts-d.from)/span*(W-L-R);return `<path d="M${x-4} ${H-B}l4 -8 4 8z" fill="#d29922"><title>${hm(e.ts)} ${esc(e.room||"")} ${esc(e.mode||"")} ${esc(String(e.goal??""))}</title></path>`;}).join("");
       host.innerHTML=`<div class="timeline-legend">${labels}<span>🔴 ${esc(label("timeline_defrost"))}</span><span>🟠 ${esc(label("timeline_thermostat"))}</span><span>│ ${esc(label("timeline_starts"))}</span><span>◆ ${esc(label("timeline_radiators"))}</span></div><svg fill="currentColor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label("timeline_title"))}"><path d="M${L} ${T}V${H-B}H${W-R}" fill="none" stroke="currentColor" opacity=".25"/>${ticks}${line("freq")}${line("water_target")}${line("water_actual")}${line("return")}${marks}<text x="${L}" y="${H-5}" font-size="11">00:00</text><text x="${W/2}" y="${H-5}" font-size="11" text-anchor="middle">12:00</text><text x="${W-R}" y="${H-5}" font-size="11" text-anchor="end">24:00</text></svg><p class="sub">${esc(label("timeline_coverage"))}: ${number(c.coverage,"min",0)} · ${esc(label("timeline_starts"))}: ${c.total||0}</p>`;
     }catch(e){host.innerHTML=note("chyba");}
@@ -305,6 +311,43 @@ const Insights = (()=>{
     }catch{host.textContent=t("zariadenie.home_empty");}
     panel.hidden=false;
   }
+  async function curveAdvice(){
+    const host=$("#curveAdvice");
+    try {
+      const d=await api("api/analyzy/krivka");
+      const rows=Object.entries(d.bands||{}).flatMap(([key, band])=>{
+        const points=band.observed_setpoints||[];
+        return points.map(p=>[esc(label(key)),number(p.outdoor_c,"°C"),number(p.water_target_c,"°C"),
+          number(band.evaluation?.baseline?.mae_c,"°C",2),number(band.sample_count,"",0)]);
+      });
+      host.innerHTML=rows.length?table(["curve_band","curve_outdoor","curve_observed","curve_error","curve_samples"],rows):note("no_evidence");
+    } catch {host.innerHTML=note("chyba");}
+  }
+  async function nasaCapabilities(){
+    const host=$("#nasaCapabilities");
+    try {
+      const data=await api("api/analyzy/nasa");
+      host.innerHTML=table(["nasa_title","nasa_status","nasa_age"],data.map(row=>[
+        esc(row.label),esc(label(row.status)),number(row.age_s==null?null:row.age_s/60,"min",0)
+      ]));
+    } catch {host.innerHTML=note("chyba");}
+  }
+  async function cycleRisk(day){
+    const host=$("#cycleRisk");
+    try {
+      const d=await api("api/analyzy/cyklovanie?day="+encodeURIComponent(day));
+      if($("#timelineDay").value!==day)return;
+      const stats=d.evaluation||{};
+      const leads=d.lead_time_seconds||[];
+      const rows=(d.signals||[]).map(row=>[esc(hm(row.ts)),number(row.freq,"Hz",0),number(row.water_offset_c,"°C")]);
+      host.innerHTML=grid(
+        tile("hits",stats.hits,"",0),tile("false_positives",stats.false_positives,"",0),
+        tile("coverage_test",d.coverage?.eligible_minutes,"min",0),
+        tile("lead",leads.length?leads.reduce((a,b)=>a+b,0)/leads.length/60:null,"min",1)
+      )+(rows.length?table(["from","timeline_freq","curve_water_gap"],rows):note("risk_no_signals"));
+      return d;
+    } catch {host.innerHTML=note("chyba");}
+  }
   function refresh(id){
     if(id==="analyzy"){
       const floorOnly=PI?.kurenie==="podlahove";
@@ -317,6 +360,7 @@ const Insights = (()=>{
     if(["analyzy","diagnostika"].includes(id)&&Date.now()-lastModel>=300000) model();
   }
   function open(id){
+    if(id==="analyzy"){curveAdvice();nasaCapabilities();}
     if(id==="nastavenia"){settings();if(!preview) poll();}
     refresh(id);
   }

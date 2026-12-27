@@ -9,3 +9,7 @@
 | Validate actual floor response | Compare observed heat-up and cool-down periods with a real installation and document uncertainty | Pending field data |
 | Predict solar effects and coordinate circuits | Validate predictions against held-out days, verify flow protection and retain independent manual control | Planned |
 | Enable floor actuator control | Require installation-specific checks and explicit opt-in after observation and advisory stages | Planned |
+
+## Analysis in 4.1
+
+Analytics includes an observed heating curve, historical short-cycle warnings and a NASA reading inventory. The curve summarizes past water targets by outdoor temperature. Its holdout error measures how well the fit reproduces historical targets. Comfort-based corrections require separate validation. The warning history compares signals made from contemporaneous telemetry against later short restarts. The inventory reports the availability of readings collected by the existing bridge. A missing reading alone cannot identify the hardware capability.

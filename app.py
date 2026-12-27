@@ -1964,6 +1964,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, aktualizacia.status())
             if u.path == "/api/diagnostika":
                 return self.send(200, diagnostika.read(cfg))
+            if u.path == "/api/analyzy/krivka":
+                import curve_advice
+                return self.send(200, curve_advice.report(cfg))
+            if u.path == "/api/analyzy/nasa":
+                import nasa_capabilities
+                return self.send(200, nasa_capabilities.report(cfg))
+            if u.path == "/api/analyzy/cyklovanie":
+                import cycle_risk
+                try:
+                    a, b = casova_os._bounds(p.get("day", [None])[0])
+                except (ValueError, OverflowError):
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+                return self.send(200, cycle_risk.report(cfg, a, min(b, int(time.time()))))
             if u.path == "/api/analyzy/casova-os":   # iba správca, denná časová os
                 timeline_day = p.get("day", [None])[0]
                 try:
