@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
-import profil, predikcia, radiatory
+import profil, predikcia, radiatory, casova_os
 import i18n
 import asistent, diagnostika, utlm
 import aktualizacia, energia, model_domu
@@ -918,7 +918,7 @@ def history(cfg):
     les = None
     if r:
         try:
-            les = {"ts": r[0], "date": r[1], "items": json.loads(r[2] or "[]"), "summary": r[3], "count": n}
+            les = {"ts": r[0], "date": r[1], "items": _agent_mod.correct_lessons(json.loads(r[2] or "[]"), i18n.home_lang(cfg)), "summary": r[3], "count": n}
         except ValueError:
             les = None
     return {"days": days, "lessons": les, "learn_error": {"ts": err[0], "error": err[1]} if err and (not r or err[0] > r[0]) else None}
@@ -1961,6 +1961,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, aktualizacia.status())
             if u.path == "/api/diagnostika":
                 return self.send(200, diagnostika.read(cfg))
+            if u.path == "/api/analyzy/casova-os":   # iba správca, denná časová os
+                day = p.get("day", [None])[0]
+                try:
+                    return self.send(200, casova_os.read(cfg, day))
+                except (ValueError, OverflowError):
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
             if u.path == "/api/utlm":
                 ca = adb(cfg)
                 try:

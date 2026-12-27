@@ -179,9 +179,41 @@ const Insights = (()=>{
       select.add(new Option(i?d.toLocaleDateString(LOCALE):label("today"),String(i)));
     }
   }
+  async function timeline(){
+    const input=$("#timelineDay"), host=$("#timelineChart");
+    if(!input||!host)return;
+    if(!input.value){const n=new Date();input.value=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;}
+    host.innerHTML=note("timeline_loading");
+    try{
+      const d=await api("api/analyzy/casova-os?day="+encodeURIComponent(input.value));
+      const c=d.cycles||{}, names=["defrost","dhw","normal","short","repeated","unknown"];
+      $("#timelineCounts").innerHTML=names.map(k=>tile("timeline_"+k,c[k]||0,"",0)).join("");
+      const colors={freq:"#58a6ff",water_target:"#f2cc60",water_actual:"#3fb950",return:"#bc8cff"};
+      const W=960,H=270,L=44,R=12,T=16,B=28, span=d.to-d.from;
+      const series=d.series||{};
+      const values=Object.keys(colors).flatMap(k=>(series[k]||[]).map(p=>Number(p[1]))).filter(Number.isFinite);
+      const lo=Math.min(0,...values), hi=Math.max(10,Math.ceil(Math.max(...values)/10)*10);
+      const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+      const ticks=Array.from({length:6},(_,i)=>{
+        const v=lo+(hi-lo)*i/5;
+        return `<text fill="currentColor" x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12">${Math.round(v)}</text><path d="M${L} ${y(v)}H${W-R}" stroke="currentColor" opacity=".12"/>`;
+      }).join("");
+      const line=key=>{
+        const a=series[key]||[];
+        const path=a.map(([ts,v],i)=>(i && ts-a[i-1][0]<=90?"L":"M")+(L+(ts-d.from)/span*(W-L-R))+" "+y(Number(v))).join(" ");
+        return `<path fill="none" stroke="${colors[key]}" stroke-width="2" d="${path}"/>`;
+      };
+      const labels=["freq","water_target","water_actual","return"].map(k=>`<span><i style="background:${colors[k]}"></i>${esc(label("timeline_"+k))}${k==="freq"?"":" (°C)"}</span>`).join("");
+      let allEvents=[...(d.events||[]),...((c.events||[]).map(e=>({...e,kind:"start_"+(e.kind||"unknown")})))];
+      let marks=allEvents.map(e=>{let x=L+(e.ts-d.from)/span*(W-L-R);let col=e.kind==="defrost"||e.kind==="start_defrost"?"#ef5350":e.kind==="thermostat"?"#e8a838":"#d29922";return `<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="${col}" stroke-dasharray="3 3"><title>${hm(e.ts)} ${esc(label("timeline_"+e.kind.replace("start_","")))} ${esc(String(e.value??""))}</title></line>`;}).join("");
+      marks+=(d.radiators||[]).map(e=>{let x=L+(e.ts-d.from)/span*(W-L-R);return `<path d="M${x-4} ${H-B}l4 -8 4 8z" fill="#d29922"><title>${hm(e.ts)} ${esc(e.room||"")} ${esc(e.mode||"")} ${esc(String(e.goal??""))}</title></path>`;}).join("");
+      host.innerHTML=`<div class="timeline-legend">${labels}<span>🔴 ${esc(label("timeline_defrost"))}</span><span>🟠 ${esc(label("timeline_thermostat"))}</span><span>│ ${esc(label("timeline_starts"))}</span><span>◆ ${esc(label("timeline_radiators"))}</span></div><svg fill="currentColor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label("timeline_title"))}"><path d="M${L} ${T}V${H-B}H${W-R}" fill="none" stroke="currentColor" opacity=".25"/>${ticks}${line("freq")}${line("water_target")}${line("water_actual")}${line("return")}${marks}<text x="${L}" y="${H-5}" font-size="11">00:00</text><text x="${W/2}" y="${H-5}" font-size="11" text-anchor="middle">12:00</text><text x="${W-R}" y="${H-5}" font-size="11" text-anchor="end">24:00</text></svg><p class="sub">${esc(label("timeline_coverage"))}: ${number(c.coverage,"min",0)} · ${esc(label("timeline_starts"))}: ${c.total||0}</p>`;
+    }catch(e){host.innerHTML=note("chyba");}
+  }
   function init() {
     dates();
     $("#energyDay").onchange=energy;
+    $("#timelineDay")?.addEventListener("change",timeline);
     $("#instrumentForm").onsubmit=async ev=>{
       ev.preventDefault();
       const body=Object.fromEntries(new FormData(ev.target));
@@ -255,7 +287,7 @@ const Insights = (()=>{
     }catch(e){if(!e.auth) el.innerHTML=note("chyba");}
   }
   function refresh(id){
-    if(id==="analyzy"&&Date.now()-radTime>=120000) radiators();
+    if(id==="analyzy"){if(Date.now()-radTime>=120000) radiators();timeline();}
     if(id==="prehlad"&&Date.now()-lastEnergy>=60000){dates();energy();}
     if(["analyzy","diagnostika"].includes(id)&&Date.now()-lastModel>=300000) model();
   }

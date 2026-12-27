@@ -218,6 +218,10 @@ otvorené aspoň jedno okno či dvere (zima: dni s veľkým vetraním berú spot
 Vo vstupe je aj aktuálna sezóna (zima/leto): v lete kúrenie zvyčajne nebeží, preto z letných dní nevyvodzuj poučenia o krivke.
 Ak je vo vstupe sekcia teplotných čidiel z Home Assistanta, sú to len doplnkové denné údaje (napr. kotolňa, chodba); hlavné izbové teploty sú v súhrnoch.
 
+Pri štartoch kompresora použi denný rozpis. Odlišuj bežné, krátke a opakované štarty od odmrazovania a ohrevu TÚV.
+Z denného súčtu nevyvodzuj cyklovanie, poruchu hysterézie ani inú príčinu. Štarty pri odmrazovaní a TÚV nedokazujú cyklovanie kúrenia.
+Aj pri vysokom hodinovom počte najprv skontroluj druhy štartov.
+
 Úloha: aktualizuj zoznam poučení. Každé poučenie je jedna konkrétna veta podložená číslami a dátumami z dát, napr. ako sa mení spotreba
 s vonkajšou teplotou, o koľko je ktorá izba chladnejšia než referenčná izba (@@REF@@) a či sa to po zmene ventilov/krivky zlepšilo, pri akej vonkajšej
 teplote krivka nestačí, koľko štartov je bežných, čo spravila konkrétna zmena nastavenia (porovnaj dni pred a po pri podobnom počasí).
@@ -402,6 +406,10 @@ dT>6.5 = hours with a high Delta T (suspected low flow); room differences are re
 open (winter: days with a lot of ventilation make consumption and room temperatures distorted; "-" = no window data).
 The input also contains the current season (winter/summer): in summer heating usually does not run, so do not draw lessons about the curve from summer days.
 If the input has a section with temperature sensors from Home Assistant, they are only supplementary daily data (e.g. boiler room, hallway); the main room temperatures are in the summaries.
+
+Compressor starts must be interpreted using the daily start breakdown when present. Separate normal, short, repeated, defrost-related and DHW starts.
+Do not infer excessive cycling, hysteresis, or a cause from the daily total alone. DHW and defrost-related starts are not evidence of room-heating cycling.
+A high hourly start count is not a standalone diagnosis and must be checked against the start types.
 
 Task: update the list of lessons. Each lesson is one concrete sentence backed by numbers and dates from the data, e.g. how consumption changes
 with the outdoor temperature, how much colder each room is than the reference room (@@REF@@) and whether this improved after a valve/curve change, at which outdoor
@@ -757,16 +765,67 @@ def days_text(cfg, c, n=14, with_today=True, lang="sk"):
             rows.append(t)
     head = _p("days_head", lang, rooms=" | ".join(ROOM_NAMES[k].lower() for k in ROOMS))
     out = [head]
+    # Cache per date during this rendering. Closed-day rows are typically reused
+    # by the learning and report prompts, and need only one event scan each.
+    starts_by_day = {}
     for s in rows:
-        out.append(" | ".join([
+        cells = [
             s["date"], str(s.get("hodin_s_datami")), "%s (%s/%s)" % (fmt(s.get("vonku")), fmt(s.get("vonku_min")), fmt(s.get("vonku_max"))),
             *[fmt(s.get(k), 2) for k in ROOMS], fmt(s.get("kwh")), fmt(s.get("kwh_na_stupen"), 2), fmt(s.get("beh"), 0), fmt(s.get("starty"), 0),
             fmt(s.get("dt_beh")), fmt(s.get("posun"), 2), "%s/%s" % (s.get("hod_pod_cielom"), s.get("hod_nad_cielom")),
             str(s.get("hod_posun_na_maxime")), str(s.get("hod_dt_vysoka")),
             "%s/%s%s" % (fmt(s.get("fsv2031"), 0), fmt(s.get("fsv2032"), 0),
                          i18n.tn("srv.prompt.eod_changes", s["zmien_nastaveni"], lang) if s.get("zmien_nastaveni") else ""), fmt(s.get("fsv4013"), 0), fmt(s.get("max_posun")), fmt(s.get("ciel_izba")), fmt(okna_of(c, s), 0),
-            "%s/%s" % tuple("-" if v is None else str(v) for v in tuv_of(cfg, s))]))
+            "%s/%s" % tuple("-" if v is None else str(v) for v in tuv_of(cfg, s))]
+        date = s.get("date")
+        if date and s.get("hodin_s_datami"):
+            if date not in starts_by_day:
+                try:
+                    import cykly
+                    a, b = day_bounds(date)
+                    starts_by_day[date] = cykly.breakdown(cfg, a, b)
+                except Exception:
+                    starts_by_day[date] = None
+            br = starts_by_day[date]
+            # Require at least half a day of event coverage before classifying.
+            if br and (br.get("coverage") or 0) >= 12 * 60:
+                cells.append(_starts_breakdown_text(br, lang))
+        out.append(" | ".join(cells))
     return "\n".join(out), len(rows)
+
+
+def _starts_breakdown_text(br, lang="sk"):
+    """Compact daily compressor-start categories for the LLM."""
+    if lang == "en":
+        pairs = [("total", "starts"), ("defrost", "defrost"), ("dhw", "DHW"), ("normal", "normal"),
+                 ("short", "short"), ("repeated", "repeated"), ("unknown", "unknown"), ("run", "run min"), ("coverage", "coverage min")]
+    else:
+        pairs = [("total", "štarty"), ("defrost", "odmraz."), ("dhw", "TÚV"), ("normal", "bežné"),
+                 ("short", "krátke"), ("repeated", "opak."), ("unknown", "neurč."), ("run", "beh min"), ("coverage", "pokrytie min")]
+    return ("start breakdown [" if lang == "en" else "rozpis štartov [") + ", ".join("%s %s" % (label, br.get(key, 0)) for key, label in pairs) + "]"
+
+
+def correct_lessons(items, lang="sk"):
+    """Replace outdated lessons that diagnose hysteresis from compressor starts alone."""
+    corrected = []
+    replacement = ("Počet štartov sám osebe nedokazuje cyklovanie ani hysterézu; treba rozlíšiť bežné, krátke, opakované, odmrazovacie a TÚV štarty podľa rozpisu cyklov."
+                   if lang != "en" else
+                   "The start count alone does not establish cycling or hysteresis; distinguish normal, short, repeated, defrost-related and DHW starts using the cycle breakdown.")
+    for item in items or []:
+        text = str(item).strip()
+        if not text:
+            continue
+        has_start = re.search(r"\b(starts?|compressor|štart\w*|kompresor\w*)\b", text, re.I)
+        has_hysteresis = re.search(r"hyster\w*|hister\w*", text, re.I)
+        if has_start and has_hysteresis:
+            causal = re.search(r"because|due to|caused|from|kv[oô]li|preto|sp[oô]sob|znamen[aá]", text, re.I)
+            excessive = re.search(r"too many|excess|many|high|elevated|increased|above|over|viac|veľa|nadmer|čast|pr[ií]liš|\b>\s*\d", text, re.I)
+            if causal or excessive:
+                if replacement not in corrected:
+                    corrected.append(replacement)
+                continue
+        corrected.append(text)
+    return corrected
 
 
 def temps_block(c, days, now=None, today=True, lang="sk"):
@@ -779,12 +838,12 @@ def temps_block(c, days, now=None, today=True, lang="sk"):
     return ["", _p("temps_head", lang), t] if t else []
 
 
-def current_lessons(c):
+def current_lessons(c, lang="sk"):
     r = c.execute("SELECT date, lessons, summary FROM lessons WHERE status='ok' ORDER BY ts DESC LIMIT 1").fetchone()
     if not r:
         return None, []
     try:
-        return r[0], json.loads(r[1] or "[]")
+        return r[0], correct_lessons(json.loads(r[1] or "[]"), lang)
     except ValueError:
         return r[0], []
 
@@ -814,7 +873,7 @@ def learn(cfg, c):
     ml = i18n.home_lang(cfg)
     try:
         table, n = days_text(cfg, c, 21, with_today=False, lang=ml)
-        _, old = current_lessons(c)
+        _, old = current_lessons(c, ml)
         notes = tcq(cfg, "SELECT ts, title, body FROM notes ORDER BY ts DESC LIMIT 6")
         user = "\n".join([
             _p("today", ml) + time.strftime("%d.%m.%Y"), _p("season", ml) + _p("season." + contacts.season(c), ml), "", _p("h_days_n", ml, n=n), table,
@@ -1107,8 +1166,8 @@ def build_input(cfg, c, now, reasons=None, pre=None):
         "", _p("h_forecast", ml), "\n".join(forecast(cfg, ml) or [_p("no_location", ml)]),
         "", _p("h_days", ml, ref=REF_NAME),
         days_text(cfg, c, 10, lang=ml)[0],
-        "", _p("h_lessons", ml, date=current_lessons(c)[0] or "-"),
-        "\n".join("- " + x for x in current_lessons(c)[1]) or _p("zatial_ziadne", ml),
+        "", _p("h_lessons", ml, date=current_lessons(c, ml)[0] or "-"),
+        "\n".join("- " + x for x in current_lessons(c, ml)[1]) or _p("zatial_ziadne", ml),
         "", _p("h_changes", ml), changes_text(cfg, c, lang=ml),
         "", _p("h_msgs14", ml), messages_text(c, lang=ml),
         "", _p("h_targets", ml, ref=REF_NAME), targets_text(c, ml),
@@ -1260,6 +1319,21 @@ def closed_hour(hrs, now):
     return ok[-1] if ok else None
 
 
+def _too_many_heating_starts(cfg, h):
+    """Flag >3 starts only after excluding DHW/defrost when hourly evidence is reliable."""
+    total = h.get("starty") or 0
+    if total <= 3:
+        return False
+    try:
+        import cykly
+        br = cykly.breakdown(cfg, h["ts"], h["ts"] + 3600)
+        if br and (br.get("coverage") or 0) >= 50:
+            return (br.get("total") or 0) - (br.get("defrost") or 0) - (br.get("dhw") or 0) > 3
+    except Exception:
+        pass
+    return total > 3
+
+
 def last_model_ts(c):
     """Čas posledného behu, v ktorom sa skutočne volal model (status ok a vyplnený model)."""
     r = c.execute("SELECT max(ts) FROM runs WHERE status='ok' AND coalesce(model,'')!=''").fetchone()[0]
@@ -1345,7 +1419,7 @@ def needs_llm(cfg, c, cur, hrs, forced=False, checks=None, now=None):
              R("refroom_d", room=REF_NAME.lower(), d=_n(d, 1, ml), goal=_n(ciel, 1, ml),
                skip=R("skip_b") if ab_b else R("skip_summer") if summer else R("skip_window") if d_win else ""))
         cond(R("dt"), (h.get("dt_beh") or 0) > 6.5, R("dt_d", v=_n(h.get("dt_beh"), 1, ml)))
-        cond(R("starts"), (h.get("starty") or 0) > 3, R("starts_d", v=h.get("starty")))
+        cond(R("starts"), _too_many_heating_starts(cfg, h), R("starts_d", v=h.get("starty")))
         pos, mp = h.get("posun"), (cur.get(E_MAXP) if E_MAXP else None)
         mn = cur.get(E_MAXN) if E_MAXN else None
         mn = None if mn is None else -abs(mn)
@@ -1621,7 +1695,7 @@ def weekly(cfg, c, now=None):
         actl = ["%s %s: %s -> %s%s (%s)" % (time.strftime("%d.%m. %H:%M", time.localtime(t)), e, o, nw, _p("undone", ml) if u else "", reason_text(r, ml)[:100])
                 for t, e, o, nw, r, u in acts]
         cost = sum((c.execute("SELECT coalesce(sum(cost),0) FROM %s WHERE ts>=?" % tb, (since,)).fetchone()[0] for tb in ("runs", "messages", "lessons")))
-        _d, les = current_lessons(c)
+        _d, les = current_lessons(c, ml)
         user = "\n".join([_p("today", ml) + time.strftime("%d.%m.%Y", time.localtime(now)), _p("season", ml) + _p("season." + contacts.season(c), ml), "", _p("h_days_n", ml, n=nd), table,
                           "", _p("h_interv7", ml), "\n".join(ivl) or _p("ziadne", ml),
                           "", _p("h_agent_changes", ml), "\n".join(actl) or _p("ziadne", ml),

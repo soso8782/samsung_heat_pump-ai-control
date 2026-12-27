@@ -31,3 +31,4 @@
 #energyPanel .head{margin-bottom:4px}
 #energyPanel .stat .v,#houseInfo .stat .v{font-variant-numeric:tabular-nums}
 @media(max-width:540px){#instrumentForm input,#instrumentForm select{font-size:16px}#energyDay{width:100%}}
+.timeline-day{display:flex;align-items:center;gap:8px;font-size:13px}.timeline-day input{min-height:36px;padding:5px 8px;color:inherit;background:var(--panel,#151a20);border:1px solid var(--line,#39414b);border-radius:8px}.timeline-chart{overflow-x:auto;margin-top:12px}.timeline-chart svg{display:block;width:100%;min-width:680px;height:auto}.timeline-legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0;color:var(--muted,#9aa5b1);font-size:12px}.timeline-legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%}
