@@ -3,7 +3,7 @@
 # Samsung Heat Pump AI Control – smart control for Samsung EHS heat pumps
 
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.md) [![Slovenčina](https://img.shields.io/badge/jazyk-Sloven%C4%8Dina-green.svg)](README.sk.md)
-[![Testy](https://github.com/soso8782/samsung_heat_pump-ai-control/actions/workflows/testy.yml/badge.svg)](https://github.com/soso8782/samsung_heat_pump-ai-control/actions/workflows/testy.yml)
+[![Tests](https://github.com/soso8782/samsung_heat_pump-ai-control/actions/workflows/testy.yml/badge.svg)](https://github.com/soso8782/samsung_heat_pump-ai-control/actions/workflows/testy.yml)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/sonics007) [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/soso8782)
 If this project saves you money or time, you can buy me a coffee via PayPal or Ko-fi. Thank you! ☕
@@ -11,11 +11,21 @@ If this project saves you money or time, you can buy me a coffee via PayPal or K
 [![Version](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=version&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Current version [3.0.2](docs/releases/v3.0.2.md)** · 25 Dec 2026 · [Change history](CHANGELOG.md)
+**[4.0.0](CHANGELOG.md)** · [Quick start](#installation) · [Home setup](docs/HOME.md) · [All documentation](docs/README.md) · [Troubleshooting](docs/HOME.md#troubleshooting)
 
-Track room temperatures, electricity use and COP for a **Samsung EHS** heat pump. The overview shows measurement coverage and gaps. Diagnostics compare operation under similar conditions. An optional AI agent uses [OpenRouter](https://openrouter.ai) to suggest heating curve adjustments. In control mode it can change permitted settings within configured limits.
+Track room temperatures, electricity use, compressor starts and COP on a Samsung EHS heat pump. The server runs locally on Linux with Python 3.11+ and SQLite. An ESPHome bridge reads the Samsung NASA bus. Home Assistant adds optional room and manifold measurements. Paid AI calls are optional.
 
-The Linux server uses Python 3.11+ and its standard library. ESPHome on an M5Stack Atom connects to the Samsung NASA bus. Switch the web interface between English and Slovak with SK/EN. Set `UI_LANG` for notifications and the agent.
+## Choose a heating system
+
+| Installation | Start here | What you can check |
+| --- | --- | --- |
+| Radiators | [Valve and night settings](docs/RADIATORS.md) | Room comfort, valve changes, defrost and restarts |
+| Hydronic underfloor heating | [Floor setup](docs/HOME.md) | Manifold temperatures, flow and room trends |
+| Mixed circuits | [Zone mapping](docs/HOME.md#map-your-zones) | Which rooms use floors, radiators or both |
+
+**Try the app without sending device commands.** New example configurations use `DRY_RUN=1` and English notifications. Existing installations retain their settings. Open [the simulation guide](docs/PREDICTION.md) for a preview of the 24-hour heating plan. To explore the new floor report offline, run `python3 simulate_floor.py` from the repository root.
+
+The web interface has an English/Slovak switch. Set `UI_LANG=en` for newly generated notifications, reports and agent messages. The configuration keys, firmware entity names and service names shown in examples are exact identifiers. Keep them unchanged unless your installation uses different identifiers.
 
 ## Live Home Assistant room sensors
 
@@ -114,7 +124,7 @@ hodinové = hourly.)
 | `profil.py`, `profil.example.json`, `modely/` | installation profile (device, entities, rooms, limits) and the model library |
 | `esphome/`, `docs/` | sample ESPHome configuration and profile documentation |
 | `monitor/` | the original simple monitor (port 8099) |
-| `SPEC*.md` | design notes for individual features |
+| [Engineering guides](docs/specs/README.md) | design notes for individual features |
 | `test_*.py`, `t_*.py` | tests (unittest) |
 
 ## Requirements
@@ -132,7 +142,7 @@ hodinové = hourly.)
 git clone https://github.com/soso8782/samsung_heat_pump-ai-control.git /opt/kurenie
 cd /opt/kurenie
 cp config.env.example config.env && chmod 600 config.env
-nano config.env          # ESP_URL, LAT/LON, optionally HA_URL, NOTIFY_URL …
+nano config.env          # set ESP_URL, LAT/LON, keep DRY_RUN=1 during setup
 sh install.sh            # creates and starts the systemd services kurenie-collector/-web/-agent/-monitor
 ```
 
@@ -159,6 +169,8 @@ python3 -m unittest test_cop test_spotreba test_vonku test_mqtt
 ```
 
 ## Home Assistant integration
+
+Integration **2.4.0** adds read-only heating type, mapped zone counts and night schedule mode with server **4.0.0**. [Compare NASA and Modbus options](docs/COMPATIBILITY.md).
 
 The Home Assistant integration (a device with entities for monitoring and for controlling the agent) is no longer developed in
 this repository but in its own: **[samsung_heat_pump-ai-control-home-assistant-integration](https://github.com/soso8782/samsung_heat_pump-ai-control-home-assistant-integration)**.

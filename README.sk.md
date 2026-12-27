@@ -11,7 +11,9 @@ Ak ti projekt šetrí peniaze alebo čas, môžeš ma podporiť kávou cez PayPa
 [![Verzia](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=verzia&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**Aktuálna verzia [3.0.2](docs/releases/v3.0.2.md)** · 25. 12. 2026 · [História zmien](CHANGELOG.md)
+**Aktuálna verzia [4.0.0](CHANGELOG.sk.md)** · 27. 12. 2026 · [Môj dom](docs/HOME.sk.md) · [História zmien](CHANGELOG.sk.md)
+
+Nový vzor konfigurácie používa `DRY_RUN=1` a angličtinu. Pre slovenské hlásenia nastav `UI_LANG=sk`. Existujúce nastavenia sa nemenia.
 
 Sleduj teploty izieb, spotrebu a COP tepelného čerpadla **Samsung EHS**. V prehľade vidíš, ktoré údaje sú merané a kde chýbajú vzorky. Diagnostika porovnáva prevádzku pri podobných podmienkach. Voliteľný AI agent cez [OpenRouter](https://openrouter.ai) navrhuje zmeny ekvitermickej krivky a v režime riadenia môže upravovať povolené nastavenia v definovaných medziach.
 
@@ -107,7 +109,7 @@ Home Assistant (izby, kontakty, elektromer) <──WS/REST/MQTT──> agent.py 
 | `profil.py`, `profil.example.json`, `modely/` | profil inštalácie (zariadenie, entity, izby, mantinely) a knižnica modelov |
 | `esphome/`, `docs/` | vzorová konfigurácia ESPHome a dokumentácia profilu |
 | `monitor/` | pôvodný jednoduchý monitor (port 8099) |
-| `SPEC*.md` | návrhy jednotlivých funkcií |
+| [Špecifikácie](docs/sk/specs/) | návrhy jednotlivých funkcií |
 | `test_*.py`, `t_*.py` | testy (unittest) |
 
 ## Požiadavky

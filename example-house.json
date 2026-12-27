@@ -1,0 +1,196 @@
+{
+  "verzia": 1,
+  "zariadenie": {
+    "model": "AE080CXYDGK",
+    "nazov": "Samsung EHS Mono 8 kW · Underfloor heating",
+    "typ": "mono",
+    "vykon_kw": 8.0,
+    "fazy": 3,
+    "chladivo": "R290",
+    "kurenie": "podlahove",
+    "tuv": false
+  },
+  "esp": {
+    "entity": {
+      "vonku": "Vonkajšia teplota",
+      "sledovana": "Sledovaná teplota (Obývačka)",
+      "ciel_akt": "Aktuálna cieľová teplota izby",
+      "posun": "Posun ekvitermickej krivky",
+      "wl": "Cieľová ekvitermická voda (WL)",
+      "tw2": "Výstupná teplota vody (Tw2)",
+      "tw1": "Spiatočka (Tw1)",
+      "dt": "Delta T vykurovacej vody",
+      "freq": "Frekvencia kompresora",
+      "prikon": "Odhadovaný príkon TČ",
+      "tuv": "",
+      "tuv_ciel": "",
+      "pwm": "",
+      "chyba": "Chybový kód TČ",
+      "kwh_den": "Denná spotreba TČ",
+      "flow": "Prietok vody",
+      "ventil": "",
+      "odmrazovanie": "Odmrazovanie",
+      "termostat": "",
+      "ciel_izby": "Cieľová izbová teplota"
+    },
+    "nastavenia": {
+      "fsv2011": "FSV 2011 Vonku najchladnejšie",
+      "fsv2012": "FSV 2012 Vonku najteplejšie",
+      "fsv2021": "FSV 2021 WL1 voda pri najchladnejšom",
+      "fsv2022": "FSV 2022 WL1 voda pri najteplejšom",
+      "fsv2031": "FSV 2031 WL2 voda pri najchladnejšom",
+      "fsv2032": "FSV 2032 WL2 voda pri najteplejšom",
+      "fsv4013": "FSV 4013 Vypnutie kúrenia nad vonk. teplotou",
+      "max_posun": "Maximálny kladný posun krivky",
+      "max_posun_zaporny": "",
+      "zosilnenie": ""
+    },
+    "rest_extra": []
+  },
+  "izby": [
+    {
+      "kluc": "living",
+      "nazov": "Living",
+      "esp": "Izba Obývačka",
+      "referencna": true,
+      "min": null,
+      "ha": [
+        "sensor.living_temperature"
+      ]
+    },
+    {
+      "kluc": "kitchen",
+      "nazov": "Kitchen",
+      "esp": "Izba Kuchyňa",
+      "min": 21.0,
+      "ha": [
+        "sensor.kitchen_temperature"
+      ]
+    },
+    {
+      "kluc": "bedroom",
+      "nazov": "Bedroom",
+      "esp": "Izba Spálňa",
+      "min": 19.0,
+      "ha": [
+        "sensor.bedroom_temperature"
+      ]
+    },
+    {
+      "kluc": "study",
+      "nazov": "Study",
+      "esp": "Izba Detská",
+      "min": 21.0,
+      "ha": [
+        "sensor.study_temperature"
+      ]
+    }
+  ],
+  "ine_teploty": {},
+  "ha": {
+    "vonku": [
+      "sensor.vonkajsia_teplota"
+    ],
+    "tw2": [],
+    "tw1": [],
+    "wl": [],
+    "tuv": []
+  },
+  "mantinely": {
+    "ciel_izby": [
+      19.0,
+      24.0
+    ],
+    "fsv2031": [
+      30.0,
+      38.0,
+      1.0,
+      24,
+      1.0
+    ],
+    "fsv2032": [
+      24.0,
+      30.0,
+      1.0,
+      24,
+      1.0
+    ]
+  },
+  "elektrina": {
+    "ims_stat": "",
+    "meter_ids": []
+  },
+  "house": {
+    "area_m2": 125,
+    "floors": 1,
+    "hydraulic": "Mixed manifold with a dedicated pump",
+    "sensors": {
+      "supply": "sensor.manifold_supply",
+      "return": "sensor.manifold_return",
+      "flow": "sensor.manifold_flow",
+      "pump": "binary_sensor.floor_pump"
+    },
+    "zones": [
+      {
+        "room": "living",
+        "emitter": "floor",
+        "circuits": [
+          "1"
+        ],
+        "orientation": "S",
+        "sensors": {
+          "temperature": "sensor.living_temperature",
+          "floor_probe": "sensor.living_floor"
+        },
+        "actuators": {
+          "valve": "switch.living_loop"
+        }
+      },
+      {
+        "room": "kitchen",
+        "emitter": "floor",
+        "circuits": [
+          "2"
+        ],
+        "orientation": "E",
+        "sensors": {
+          "temperature": "sensor.kitchen_temperature",
+          "floor_probe": "sensor.kitchen_floor"
+        },
+        "actuators": {
+          "valve": "switch.kitchen_loop"
+        }
+      },
+      {
+        "room": "bedroom",
+        "emitter": "floor",
+        "circuits": [
+          "3"
+        ],
+        "orientation": "N",
+        "sensors": {
+          "temperature": "sensor.bedroom_temperature",
+          "floor_probe": "sensor.bedroom_floor"
+        },
+        "actuators": {
+          "valve": "switch.bedroom_loop"
+        }
+      },
+      {
+        "room": "study",
+        "emitter": "floor",
+        "circuits": [
+          "4"
+        ],
+        "orientation": "W",
+        "sensors": {
+          "temperature": "sensor.study_temperature",
+          "floor_probe": "sensor.study_floor"
+        },
+        "actuators": {
+          "valve": "switch.study_loop"
+        }
+      }
+    ]
+  }
+}

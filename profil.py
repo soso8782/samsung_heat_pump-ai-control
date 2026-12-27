@@ -129,6 +129,69 @@ def _strlist(v):
     return [s.strip() for s in v if isinstance(s, str) and s.strip()]
 
 
+def _house_error(lang, text):
+    if lang == "en": return text
+    return text.replace("must be an object", "musí byť objekt").replace("invalid value or type", "neplatná hodnota alebo typ").replace("unknown or duplicate room", "neznáma alebo duplicitná izba").replace("radiator, floor, or both", "radiator, floor alebo both").replace("non-empty unique strings required", "vyžadujú sa jedinečné neprázdne texty").replace("must be a list", "musí byť zoznam").replace("floor emitter", "podlahový emitor")
+
+
+def _validate_house(h, room_keys, lang, err):
+    out = {}
+    def fail(path): err.append(_house_error(lang, f"house.{path}: invalid value or type"))
+    for key, lo, hi, integer in (("area_m2",10,2000,False),("floors",1,10,True),("year",1700,2100,True),("heat_loss_kw",.5,100,False),("buffer_l",0,10000,False),("min_flow_l_min",0,200,False),("max_supply_c",20,90,False)):
+        if key in h:
+            v=h[key]
+            if isinstance(v,(int,float)) and not isinstance(v,bool) and lo<=v<=hi and (not integer or int(v)==v): out[key]=int(v) if integer else float(v)
+            else: fail(key)
+    for key in ("insulation","ventilation","hydraulic"):
+        if key in h:
+            if isinstance(h[key],str) and h[key].strip(): out[key]=h[key].strip()[:80]
+            else: fail(key)
+    def entities(value, path):
+        if not isinstance(value,dict): fail(path); return {}
+        result={}
+        for role,eid in value.items():
+            if not isinstance(role,str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}",role) or not isinstance(eid,str) or not re.fullmatch(r"[a-z0-9_]+\.[a-z0-9_]+",eid): fail(path); continue
+            result[role]=eid
+        return result
+    if "sensors" in h: out["sensors"]=entities(h["sensors"],"sensors")
+    if "zones" in h:
+        zones=h["zones"]
+        if not isinstance(zones,list): fail("zones"); zones=[]
+        out["zones"]=[]; seen_rooms=set(); seen_circuits=set()
+        for i,z in enumerate(zones):
+            path=f"zones[{i}]"
+            if not isinstance(z,dict): err.append(_house_error(lang,f"house.{path}: must be an object")); continue
+            room=z.get("room")
+            if not isinstance(room, str) or room not in room_keys or room in seen_rooms: err.append(_house_error(lang,f"house.{path}.room: unknown or duplicate room")); continue
+            seen_rooms.add(room); nz={"room":room}
+            em=z.get("emitter")
+            if em not in ("radiator","floor","both"): err.append(_house_error(lang,f"house.{path}.emitter: radiator, floor, or both")); continue
+            nz["emitter"]=em
+            for key, allowed in (("floor_finish",None),("orientation",("N","NE","E","SE","S","SW","W","NW"))):
+                if key in z:
+                    v=z[key]
+                    if isinstance(v,str) and v.strip() and (allowed is None or v in allowed): nz[key]=v.strip()[:60]
+                    else: fail(f"{path}.{key}")
+            if "screed_mm" in z:
+                v=z["screed_mm"]
+                if em in ("floor","both") and isinstance(v,(int,float)) and not isinstance(v,bool) and 20<=v<=300: nz["screed_mm"]=float(v)
+                else: err.append(_house_error(lang,f"house.{path}.floor_finish and screed_mm require floor emitter"))
+            for key in ("day_goal_c","night_goal_c"):
+                if key in z:
+                    v=z[key]
+                    if isinstance(v,(int,float)) and not isinstance(v,bool) and 5<=v<=35: nz[key]=float(v)
+                    else: fail(f"{path}.{key}")
+            if "circuits" in z:
+                c=z["circuits"]
+                if isinstance(c,list) and c and all(isinstance(x,str) and x.strip() and len(x.strip()) <= 60 for x in c) and len({x.strip() for x in c})==len(c) and not any(x.strip() in seen_circuits for x in c):
+                    nz["circuits"]=[x.strip() for x in c]; seen_circuits.update(nz["circuits"])
+                else: err.append(_house_error(lang,f"house.{path}.circuits: non-empty unique strings required"))
+            for key in ("sensors","actuators"):
+                if key in z: nz[key]=entities(z[key],f"{path}.{key}")
+            out["zones"].append(nz)
+    return out
+
+
 def validate(p, lang="sk"):
     """Doplní chýbajúce časti z default(), normalizuje typy a vráti (profil, chyby). Pri chybách je vrátený profil stále
     použiteľný (neplatné položky sú nahradené predvolenými), ale save() ho nezapíše."""
@@ -136,7 +199,15 @@ def validate(p, lang="sk"):
     err = []
     if not isinstance(p, dict):
         return d, [tr("srv.profil.json_objekt", lang)]
+    if "house" in p:
+        if isinstance(p["house"], dict):
+            out_house = _validate_house(p["house"], {r.get("kluc") for r in (p.get("izby") if isinstance(p.get("izby"), list) else []) if isinstance(r, dict) and isinstance(r.get("kluc"), str)}, lang, err)
+        else:
+            out_house = None
+            err.append(_house_error(lang, "house: must be an object"))
     out = copy.deepcopy(d)
+    if "house" in p and out_house is not None:
+        out["house"] = out_house
     out["verzia"] = VERSION
 
     z = p.get("zariadenie") or {}

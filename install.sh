@@ -6,7 +6,7 @@ timedatectl set-timezone Europe/Bratislava 2>/dev/null || ln -sf /usr/share/zone
 [ -f config.env ] || cp config.env.example config.env
 chmod 600 config.env
 
-unit() {  # $1 name, $2 description, $3 script, $4 extra Environment
+unit() {  # $1 name, $2 description, $3 script, $4 extra environment
 cat > /etc/systemd/system/$1.service <<EOF
 [Unit]
 Description=$2
@@ -24,13 +24,13 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
 }
-unit kurenie-collector "Kurenie - zberac dat z ESP m5stack-tc" collector.py "TC_DB=/opt/kurenie/tc.db TC_END=0"
-unit kurenie-monitor "Kurenie - povodny monitor (port 8099)" monitor/web.py "TC_DB=/opt/kurenie/tc.db TC_PORT=8099"
-unit kurenie-web "Kurenie - web agenta (port 80)" app.py ""
-unit kurenie-agent "Kurenie - agent (OpenRouter)" agent.py ""
+unit kurenie-collector "Heating - collect data from ESP m5stack-tc" collector.py "TC_DB=/opt/kurenie/tc.db TC_END=0"
+unit kurenie-monitor "Heating - legacy monitor (port 8099)" monitor/web.py "TC_DB=/opt/kurenie/tc.db TC_PORT=8099"
+unit kurenie-web "Heating agent web (port 80)" app.py ""
+unit kurenie-agent "Heating agent (OpenRouter)" agent.py ""
 systemctl daemon-reload
 systemctl enable --now kurenie-collector kurenie-monitor kurenie-web kurenie-agent
 systemctl restart kurenie-collector kurenie-monitor kurenie-web kurenie-agent
 sleep 3
 systemctl --no-pager --no-legend list-units 'kurenie-*'
-echo "Ďalšie aktualizácie z gitu: cd /opt/kurenie && ./update.sh (náhľad: ./update.sh --dry-run)"
+echo "For future Git updates: cd /opt/kurenie && ./update.sh (preview: ./update.sh --dry-run)"

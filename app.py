@@ -1930,7 +1930,10 @@ class H(BaseHTTPRequestHandler):
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
                 st = status(cfg, "admin", None, i18n.home_lang(cfg))
-                return self.send(200, ha_api.build_state(st, int(time.time()), names=profil.load()["esp"]["entity"]))
+                profile = profil.load()
+                data = ha_api.build_state(st, int(time.time()), names=profile["esp"]["entity"])
+                data["home"] = ha_api.home_summary(profile, st.get("utlm"))
+                return self.send(200, data)
             ident = self.identity(cfg)
             if not ident:
                 return self.send(401, {"error": "auth"})
@@ -1973,6 +1976,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, utlm.status_block(cfg, ca, admin=(role == "admin")))
                 finally:
                     ca.close()
+            if u.path in ("/api/home/sensors", "/api/home/report"):
+                import home_analysis
+                return self.send(200, home_analysis.sensors(cfg) if u.path.endswith("/sensors") else home_analysis.report(cfg))
             if u.path == "/api/profil":
                 return self.send(200, profil_get(lang))
             if u.path == "/api/profil/esp_entity":

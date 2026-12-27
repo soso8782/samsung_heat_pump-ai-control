@@ -185,3 +185,7 @@ Settings → **Device and home** (admin only). One page with 4 sections:
 
 Buttons: **Save** (errors are shown next to the fields), **Restore defaults** (deletes `profil.json` → the original installation)
 and, after saving, **Restart services**. Without a restart the change does not take effect.
+
+## Optional house and zone metadata
+
+See [My home](HOME.md) and the [English example profile](../example-house.json). Existing installations can omit the entire `house` section.

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Denná záloha databáz agenta kúrenia (konzistentná kópia cez sqlite backup), drží posledných 7 dní.
-# Po zálohe vyčistí v tc.db staré minútové vzorky (ostane 5-minútový raster), viď RETENTION_FULL_DAYS v config.env.
-# KURENIE_DIR (voliteľné) prepíše adresár inštalácie - používa sa na skúšky; predvolene /opt/kurenie.
+# Daily backup of heating-agent databases (consistent copy via SQLite backup), retaining the last 7 days.
+# After backup, remove old minute samples from tc.db (keep 5-minute samples); see RETENTION_FULL_DAYS in config.env.
+# KURENIE_DIR (optional) overrides the installation directory for testing; defaults to /opt/kurenie.
 set -e
 K="${KURENIE_DIR:-/opt/kurenie}"
 D="$K/backup"
@@ -25,7 +25,7 @@ EOF
 find "$D" -name '*.gz' -mtime +7 -delete
 cp "$K/config.env" "$D/config.env.bak" && chmod 600 "$D/config.env.bak"
 
-# Čistenie: samples staršie ako RETENTION_FULL_DAYS, ktoré nie sú v 5-min rastri (ts % 300 < 60). events a notes sa nemažú.
+# Cleanup: samples older than RETENTION_FULL_DAYS that are not on the 5-minute grid (ts % 300 < 60). Events and notes are retained.
 /usr/bin/python3 - "$K" <<'EOF'
 import os, re, sqlite3, sys, time
 k = sys.argv[1]
@@ -60,5 +60,5 @@ while total < MAX:
     time.sleep(0.2)
 c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 c.close()
-print("Čistenie databázy: zmazaných %d riadkov samples starších ako %d dní." % (total, days))
+print("Database cleanup: deleted %d sample rows older than %d days." % (total, days))
 EOF

@@ -13,6 +13,12 @@ s entitami na sledovanie aj ovládanie. Dáta sa čítajú lokálne (`local_poll
 
 Spotrebu a COP pre panel Energia integrácia neprináša: tie ostávajú na MQTT senzoroch z `ha_pub.py`.
 
+## Profily vykurovania vo verzii 2.4.0
+
+Od [servera 4.0.0](https://github.com/soso8782/samsung_heat_pump-ai-control/blob/main/docs/HOME.sk.md) pribudne päť snímačov na čítanie. Ukazujú typ kúrenia, počet priradených zón, počet zón s podlahovkou, počet zón s radiátormi a nastavený režim nočného útlmu. Kombinovaná zóna sa do celkového počtu započíta raz. Režim označuje nastavenie programu, nie jeho okamžitú aktivitu.
+
+Staršie servery si zachovajú pôvodné entity. Po aktualizácii znovu načítaj integráciu a skontroluj zariadenie. Integrácia používa lokálne HTTP API aplikácie.
+
 ## Inštalácia
 
 **Cez HACS (custom repository):**

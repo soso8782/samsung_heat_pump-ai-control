@@ -9,7 +9,7 @@
           "api_key": "Integration key"
         },
         "data_description": {
-          "url": "For example http://10.10.40.30",
+          "url": "For example http://192.168.1.50",
           "api_key": "The key is shown only once when it is created in the app."
         }
       },
@@ -46,48 +46,129 @@
   },
   "entity": {
     "sensor": {
-      "outdoor_temperature": {"name": "Outdoor temperature"},
-      "room_temperature": {"name": "{room} temperature"},
-      "water_out": {"name": "Water outlet temperature"},
-      "water_return": {"name": "Water return temperature"},
-      "water_target": {"name": "Heating curve target water temperature"},
-      "water_delta_t": {"name": "Water delta T"},
-      "compressor_frequency": {"name": "Compressor frequency"},
-      "curve_offset": {"name": "Heating curve offset"},
-      "dhw_temperature": {"name": "Hot water temperature"},
-      "error_code": {"name": "Error code"},
+      "outdoor_temperature": {
+        "name": "Outdoor temperature"
+      },
+      "room_temperature": {
+        "name": "{room} temperature"
+      },
+      "water_out": {
+        "name": "Water outlet temperature"
+      },
+      "water_return": {
+        "name": "Water return temperature"
+      },
+      "water_target": {
+        "name": "Heating curve target water temperature"
+      },
+      "water_delta_t": {
+        "name": "Water delta T"
+      },
+      "compressor_frequency": {
+        "name": "Compressor frequency"
+      },
+      "curve_offset": {
+        "name": "Heating curve offset"
+      },
+      "dhw_temperature": {
+        "name": "Hot water temperature"
+      },
+      "error_code": {
+        "name": "Error code"
+      },
       "agent_state": {
         "name": "Agent status",
-        "state": {"ok": "OK", "pozor": "Attention", "problem": "Problem"}
+        "state": {
+          "ok": "OK",
+          "pozor": "Attention",
+          "problem": "Problem"
+        }
       },
-      "agent_summary": {"name": "Agent last assessment"},
-      "alert_count": {"name": "Alerts"}
+      "agent_summary": {
+        "name": "Agent last assessment"
+      },
+      "alert_count": {
+        "name": "Alerts"
+      },
+      "home_heating_type": {
+        "name": "Heating system type",
+        "state": {
+          "radiators": "Radiators",
+          "underfloor": "Underfloor",
+          "mixed": "Mixed"
+        }
+      },
+      "home_zone_count": {
+        "name": "Heating zone count"
+      },
+      "home_floor_zone_count": {
+        "name": "Underfloor heating zone count"
+      },
+      "home_radiator_zone_count": {
+        "name": "Radiator zone count"
+      },
+      "home_night_schedule": {
+        "name": "Night schedule",
+        "state": {
+          "off": "Off",
+          "advise": "Advise",
+          "control": "Control"
+        }
+      }
     },
     "binary_sensor": {
-      "compressor_running": {"name": "Compressor running"},
-      "defrost": {"name": "Defrost"},
-      "dhw_heating": {"name": "Hot water heating"},
-      "problem": {"name": "Problem"},
-      "esp_online": {"name": "ESP connection"},
-      "collector_online": {"name": "Collector connection"},
-      "ha_online": {"name": "Home Assistant connection"}
+      "compressor_running": {
+        "name": "Compressor running"
+      },
+      "defrost": {
+        "name": "Defrost"
+      },
+      "dhw_heating": {
+        "name": "Hot water heating"
+      },
+      "problem": {
+        "name": "Problem"
+      },
+      "esp_online": {
+        "name": "ESP connection"
+      },
+      "collector_online": {
+        "name": "Collector connection"
+      },
+      "ha_online": {
+        "name": "Home Assistant connection"
+      }
     },
     "select": {
       "agent_mode": {
         "name": "Agent mode",
-        "state": {"off": "Off", "advise": "Advise", "control": "Control"}
+        "state": {
+          "off": "Off",
+          "advise": "Advise",
+          "control": "Control"
+        }
       }
     },
     "number": {
-      "room_target": {"name": "Target room temperature"}
+      "room_target": {
+        "name": "Target room temperature"
+      }
     },
     "button": {
-      "run_now": {"name": "Run agent now"},
-      "dhw_boost": {"name": "Boost hot water"}
+      "run_now": {
+        "name": "Run agent now"
+      },
+      "dhw_boost": {
+        "name": "Boost hot water"
+      }
     }
   },
   "exceptions": {
-    "action_failed": {"message": "Samsung Heat Pump AI Control rejected the action: {error}"},
-    "action_auth": {"message": "The integration key was rejected. Re-authenticate the integration."}
+    "action_failed": {
+      "message": "Samsung Heat Pump AI Control rejected the action: {error}"
+    },
+    "action_auth": {
+      "message": "The integration key was rejected. Re-authenticate the integration."
+    }
   }
 }

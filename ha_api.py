@@ -275,3 +275,15 @@ def dispatch(cfg, path, body, app_module, who="home-assistant"):
     name = ACTIONS[path]
     fn = globals()[name] if name.startswith("_") else getattr(app_module, name)
     return fn(cfg, to_app_body(path, body), who)
+
+
+def home_summary(profile, setback):
+    """Expose counts and mode, keeping device IDs and occupant settings private."""
+    kind = {"radiatory": "radiators", "podlahove": "underfloor", "kombinovane": "mixed"}.get(
+        profile.get("zariadenie", {}).get("kurenie"))
+    emitters = [z["emitter"] for z in profile.get("house", {}).get("zones", [])]
+    mode = (setback or {}).get("mode")
+    return {"heating_type": kind, "zone_count": len(emitters),
+            "floor_zone_count": sum(e in ("floor", "both") for e in emitters),
+            "radiator_zone_count": sum(e in ("radiator", "both") for e in emitters),
+            "night_schedule": mode if mode in MODES else None}

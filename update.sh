@@ -1,11 +1,11 @@
 #!/bin/bash
-# Bezpečná aktualizácia inštalácie agenta kúrenia z gitu: len fast-forward, kontrola Python syntaxe,
-# reštart služieb a kontrola zdravia; pri zlyhaní sa vráti na predchádzajúci commit.
-# Lokálne súbory (config.env, *.db, profil.json, cf_token, backup/ ...) nie sú sledované gitom, takže ich nemení.
-# Použitie: update.sh [--dry-run] [--ref <ref>] [adresár]
-#   --dry-run    len ukáže, čo by sa zmenilo (fetch, log, diff --stat); nič nemení
-#   --ref <ref>  cieľ aktualizácie, napr. origin/main alebo tag v2.12.0 (predvolene upstream aktuálnej vetvy)
-#   adresár      inštalácia (predvolene $KURENIE_DIR alebo /opt/kurenie)
+# Safely update the heating agent from Git using fast-forward only, check Python syntax,
+# restart services and check health; restore the previous commit on failure.
+# Local files (config.env, *.db, profil.json, cf_token, backup/ ...) are untracked, so they are not modified.
+# Usage: update.sh [--dry-run] [--ref <ref>] [directory]
+#   --dry-run    show what would change only (fetch, log, diff --stat); make no changes
+#   --ref <ref>  update target, e.g. origin/main or tag v2.12.0 (defaults to the current branch upstream)
+#   directory      installation (defaults to $KURENIE_DIR or /opt/kurenie)
 set -euo pipefail
 export GIT_PAGER=cat
 
@@ -26,10 +26,10 @@ except Exception:
 '
 
 usage() {
-    echo "Použitie: update.sh [--dry-run] [--ref <ref>] [adresár]"
-    echo "  --dry-run    len ukáže, čo by sa zmenilo; nič nemení"
-    echo "  --ref <ref>  cieľ aktualizácie (napr. origin/main, v2.12.0); predvolene upstream vetvy"
-    echo "  adresár      inštalácia; predvolene \$KURENIE_DIR alebo /opt/kurenie"
+    echo "Usage: update.sh [--dry-run] [--ref <ref>] [directory]"
+    echo "  --dry-run    show what would change only; make no changes"
+    echo "  --ref <ref>  update target (e.g. origin/main, v2.12.0); defaults to the upstream branch"
+    echo "  directory      installation directory, defaults to \$KURENIE_DIR or /opt/kurenie"
 }
 
 DRY=0
@@ -39,38 +39,38 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) DRY=1; shift ;;
         --ref)
-            if [ $# -lt 2 ]; then echo "CHYBA: --ref vyžaduje hodnotu." >&2; exit 2; fi
+            if [ $# -lt 2 ]; then echo "ERROR: --ref requires a value." >&2; exit 2; fi
             REF="$2"; shift 2 ;;
         --ref=*) REF="${1#--ref=}"; shift ;;
         -h|--help) usage; exit 0 ;;
-        -*) echo "CHYBA: neznáma voľba $1" >&2; usage >&2; exit 2 ;;
+        -*) echo "ERROR: unknown option $1" >&2; usage >&2; exit 2 ;;
         *) K="$1"; shift ;;
     esac
 done
 K="${K:-${KURENIE_DIR:-/opt/kurenie}}"
 
-cd "$K" 2>/dev/null || { echo "CHYBA: adresár $K neexistuje." >&2; exit 1; }
-TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "CHYBA: $K nie je git repozitár." >&2; exit 1; }
+cd "$K" 2>/dev/null || { echo "ERROR: directory $K does not exist." >&2; exit 1; }
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "ERROR: $K is not a Git repository." >&2; exit 1; }
 if [ "$TOP" != "$(pwd -P)" ]; then
-    echo "CHYBA: $K nie je koreň git repozitára ($TOP)." >&2
+    echo "ERROR: $K is not the Git repository root ($TOP)." >&2
     exit 1
 fi
 
-# Zmenené sledované súbory by sa pri aktualizácii alebo návrate prepísali, preto ich nepustíme ďalej.
+# Changed tracked files would be overwritten by updating or reverting, so stop here.
 if [ -z "${KURENIE_LOCK_FD:-}" ]; then
     exec 9>"$(git rev-parse --git-path kurenie-update.lock)"
-    flock -n 9 || { echo "Prebieha iná aktualizácia." >&2; exit 1; }
+    flock -n 9 || { echo "Another update is in progress." >&2; exit 1; }
 fi
 DIRTY=$(git status --porcelain --untracked-files=no)
 if [ -n "$DIRTY" ]; then
-    echo "CHYBA: v $K sú zmenené sledované súbory (aktualizácia by ich prepísala):" >&2
+    echo "ERROR: $K contains changed tracked files (the update would overwrite them):" >&2
     echo "$DIRTY" >&2
     exit 1
 fi
 
 if [ -z "$REF" ]; then
     REF=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || {
-        echo "CHYBA: aktuálna vetva nemá upstream; zadaj cieľ cez --ref <ref>." >&2
+        echo "ERROR: current branch has no upstream; specify a target with --ref <ref>." >&2
         exit 1
     }
 fi
@@ -78,92 +78,92 @@ fi
 OLD=$(git rev-parse HEAD)
 OLD_VER=$(git show "$OLD:VERSION" 2>/dev/null || echo "?")
 
-echo "Sťahujem zmeny (git fetch)..."
+echo "Fetching changes (git fetch)..."
 if [ -n "${KURENIE_PINNED:-}" ]; then
     [[ "$REF" =~ ^[0-9a-f]{40}$ && "$REF" = "$KURENIE_PINNED" ]] || exit 2
 elif ! git fetch --tags --quiet; then
-    echo "CHYBA: git fetch zlyhal (sieť alebo prístup k repozitáru)." >&2
+    echo "ERROR: git fetch failed (network or repository access)." >&2
     exit 1
 fi
 
-NEW=$(git rev-parse --verify --quiet "$REF^{commit}") || { echo "CHYBA: ref '$REF' neexistuje." >&2; exit 1; }
+NEW=$(git rev-parse --verify --quiet "$REF^{commit}") || { echo "ERROR: ref '$REF' does not exist." >&2; exit 1; }
 NEW_VER=$(git show "$NEW:VERSION" 2>/dev/null || echo "?")
 
 if [ "$NEW" = "$OLD" ]; then
-    echo "Už je aktuálne: commit ${OLD:0:7}, verzia $OLD_VER (cieľ $REF)."
+    echo "Already up to date: commit ${OLD:0:7}, version $OLD_VER (target $REF)."
     exit 0
 fi
 if ! git merge-base --is-ancestor "$OLD" "$NEW"; then
-    echo "CHYBA: $REF nie je fast-forward od commitu ${OLD:0:7} (lokálne commity, rozdelená história alebo staršia verzia)." >&2
-    echo "Zastavené; nič nebolo zmenené." >&2
+    echo "ERROR: $REF is not a fast-forward from commit ${OLD:0:7} (local commits, diverged history or older version)." >&2
+    echo "Stopped; no changes were made." >&2
     exit 1
 fi
 
 if [ "$DRY" -eq 1 ]; then
-    echo "=== Náhľad (--dry-run), nič sa nemení ==="
-    echo "Verzia: $OLD_VER → $NEW_VER (commit ${OLD:0:7} → ${NEW:0:7})"
-    echo "Nové commity:"
+    echo "=== Preview (--dry-run), no changes will be made ==="
+    echo "Version: $OLD_VER → $NEW_VER (commit ${OLD:0:7} → ${NEW:0:7})"
+    echo "New commits:"
     git log --oneline "$OLD..$NEW"
-    echo "Zmeny:"
+    echo "Changes:"
     git diff --stat "$OLD" "$NEW"
     exit 0
 fi
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "CHYBA: aktualizácia musí bežať ako root (služby systemd)." >&2
+    echo "ERROR: the update must run as root (systemd services)." >&2
     exit 1
 fi
 
-stav_sluzieb() {  # vráti 1, ak niektorá služba nebeží
+stav_sluzieb() {  # returns 1 if any service is down
     local s rc=0
     for s in "${SERVICES[@]}"; do
         if systemctl is-active --quiet "$s"; then
             echo "  OK   $s"
         else
-            echo "  ZLE  $s"
+            echo "  FAIL  $s"
             rc=1
         fi
     done
     return $rc
 }
 
-# Návrat na predchádzajúci commit. $1 = restart (služby už boli reštartované novou verziou).
+# Roll back to the previous commit. Pass restart if the new services already started.
 vrat() {
-    echo "Vraciam sa na commit ${OLD:0:7} (verzia $OLD_VER)..." >&2
+    echo "Restoring commit ${OLD:0:7} (version $OLD_VER)..." >&2
     if ! git reset --hard --quiet "$OLD"; then
-        echo "KRITICKÉ: návrat zlyhal; ručne: cd $K && git reset --hard $OLD" >&2
+        echo "CRITICAL: restore failed; run manually: cd $K && git reset --hard $OLD" >&2
         exit 1
     fi
     if [ "${1:-}" = restart ]; then
-        echo "Reštartujem služby so starou verziou..." >&2
-        systemctl restart "${SERVICES[@]}" || echo "POZOR: reštart služieb po návrate zlyhal, skontroluj ručne." >&2
+        echo "Restarting services with the previous version..." >&2
+        systemctl restart "${SERVICES[@]}" || echo "WARNING: service restart after restore failed, check manually." >&2
         sleep 5
         stav_sluzieb >&2 || true
     fi
-    echo "Aktualizácia neúspešná; inštalácia je späť na ${OLD:0:7}." >&2
+    echo "Update failed; installation restored to ${OLD:0:7}." >&2
     exit 1
 }
 
-echo "Aktualizujem z $OLD_VER (${OLD:0:7}) na $NEW_VER (${NEW:0:7})..."
+echo "Updating from $OLD_VER (${OLD:0:7}) to $NEW_VER (${NEW:0:7})..."
 if ! git merge --ff-only --no-overwrite-ignore --quiet "$NEW"; then
-    echo "CHYBA: git merge --ff-only zlyhal (pozri hlásenie vyššie)." >&2
+    echo "ERROR: git merge --ff-only failed (see message above)." >&2
     exit 1
 fi
 
-echo "Kontrolujem syntax Python súborov (py_compile)..."
+echo "Checking Python syntax (py_compile)..."
 mapfile -d '' -t PY < <(git ls-files -z -- '*.py')
 if [ "${#PY[@]}" -gt 0 ] && ! python3 -m py_compile "${PY[@]}"; then
-    echo "CHYBA: syntaktická chyba v novej verzii." >&2
+    echo "ERROR: syntax error in the new version." >&2
     vrat
 fi
 
-echo "Reštartujem služby: ${SERVICES[*]}"
+echo "Restarting services: ${SERVICES[*]}"
 if ! systemctl restart "${SERVICES[@]}"; then
-    echo "CHYBA: reštart služieb zlyhal." >&2
+    echo "ERROR: service restart failed." >&2
     vrat restart
 fi
 
-echo "Čakám 5 s a kontrolujem služby a http://127.0.0.1/ ..."
+echo "Waiting 5 s, then checking services and http://127.0.0.1/ ..."
 sleep 5
 PROBLEMY=0
 stav_sluzieb || PROBLEMY=1
@@ -175,14 +175,14 @@ done
 if [ "$HTTP_READY" = 1 ]; then
     echo "  OK   http://127.0.0.1/"
 else
-    echo "  ZLE  http://127.0.0.1/ neodpovedá"
+    echo "  FAIL  http://127.0.0.1/ is not responding"
     PROBLEMY=1
 fi
 if [ "$PROBLEMY" -ne 0 ]; then
-    echo "CHYBA: nová verzia nenaštartovala správne." >&2
+    echo "ERROR: the new version failed to start." >&2
     vrat restart
 fi
 
-echo "Hotovo: verzia $OLD_VER → $NEW_VER (commit ${OLD:0:7} → ${NEW:0:7})."
-echo "Zmeny:"
+echo "Update complete $OLD_VER → $NEW_VER (commit ${OLD:0:7} → ${NEW:0:7})."
+echo "Changes:"
 git log --oneline "$OLD..$NEW"

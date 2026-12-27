@@ -1000,6 +1000,10 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-analyzy" role="tabpanel" aria-labelledby="tabl-analyzy" hidden>
+    <section class="panel pad adm" id="floorPanel" hidden>
+      <div class="head"><h2 data-i18n="zariadenie.home_analysis"></h2><span class="pill p-info" data-i18n="diag.advice"></span></div>
+      <div id="floorReport" aria-live="polite"></div>
+    </section>
     <section class="panel pad adm" id="timelinePanel">
       <div class="head"><h2 data-i18n="diag.timeline_title">Denná časová os</h2><label class="timeline-day"><span data-i18n="diag.timeline_day">Deň</span> <input type="date" id="timelineDay"></label></div>
       <div id="timelineCounts" class="stats diag-grid"></div><div id="timelineChart" class="timeline-chart" aria-live="polite"></div>
@@ -1271,6 +1275,11 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
           <div id="pwlim"></div>
           <div class="btnrow"><button type="button" class="btn" data-act="lim-preset" data-i18n="zariadenie.predvolene_typ">Predvolené podľa typu kúrenia</button></div>
         </div>
+        <details class="pwstep" id="houseSetup">
+          <summary><b data-i18n="zariadenie.home_title">My home</b></summary>
+          <p class="sub" data-i18n="zariadenie.home_help"></p><p id="houseSource" class="sub"></p>
+          <datalist id="houseEntities"></datalist><div id="houseFields"></div>
+        </details>
         <div id="pwerr" class="callout warn pwerr" role="alert" hidden></div>
         <div class="btnrow"><button class="btn primary" type="submit" id="pwsave" data-i18n="spolocne.ulozit">Uložiť</button><button class="btn danger" type="button" id="pwreset" data-i18n="zariadenie.obnovit">Obnoviť predvolené</button><span id="pfmsg" class="sub" role="status"></span></div>
         <div id="pwrestart" class="callout note" hidden>
@@ -3185,6 +3194,11 @@ function renderUtlm(s) {
     $("#awaystop").hidden = !away; $("#awaygo").hidden = !!away; $("#awayuntil").disabled = !!away;
     if (on && u.prec_mode === "advise" && !$("#awaymsg").textContent) $("#awaymsg").textContent = tr("prehlad.utlm_len_radi");
   }
+  const radiatorProfile = !PI || PI.kurenie==="radiatory";
+  for(const id of ["utsleep","utsleepbed","utsleepkids","utsleeppreset"]){
+    const el=$("#"+id); (el.closest(".form:not(form)")||el).hidden=!radiatorProfile;
+  }
+  $("[data-i18n='nastavenia.utlm_sleep_info']").hidden=!radiatorProfile;
   const form = $("#utform"); if (!form || !u || !u.cfg) return;
   if (!form.contains(document.activeElement) && !window.__utDirty) {
     $("#utmode").value = u.mode; $("#utprec").value = u.prec_mode; $("#utdelta").value = Math.abs(u.cfg.delta);
@@ -3233,7 +3247,7 @@ $("#utsleeppreset").onclick = () => { $("#utsleep").checked = true; $("#utmode")
 $("#utform").onsubmit = guard(async e => { e.preventDefault(); say("#utmsg", t("spolocne.ukladam"));
   const r = await api("api/utlm", {mode: $("#utmode").value, prec_mode: $("#utprec").value, delta: -Math.abs(Number($("#utdelta").value || 0)),
     start: $("#utstart").value, start_we: $("#utstartwe").value, wake: $("#utwake").value, wake_we: $("#utwakewe").value,
-    sleep_auto: $("#utsleep").checked, bedroom: $("#utsleepbed").value, kids: $("#utsleepkids").value,
+    sleep_auto: PI?.kurenie==="radiatory" && $("#utsleep").checked, bedroom: $("#utsleepbed").value, kids: $("#utsleepkids").value,
     away_value: $("#utaway").value, ha_pritomnost: $("#utha").value.trim()});
   if (r.error) return say("#utmsg", r.error, false);
   window.__utDirty = 0; say("#utmsg", t("nastavenia.utlm_ulozene"), true); await loadStatus(); }, "#utmsg");
@@ -3320,7 +3334,45 @@ function pwRenderEsp() {
   pwEl("pwesp").innerHTML = `<h5 style="margin:12px 0 0;font-size:13px;color:var(--ink-2)">${t("zariadenie.veliciny")}</h5>` + Object.keys(PW_DEV).map(k => row("entity", k, PW_DEV[k])).join("") +
     `<h5 style="margin:14px 0 0;font-size:13px;color:var(--ink-2)">${t("zariadenie.nastavenia_fsv")}</h5>` + Object.keys(PW_SET).map(k => row("nastavenia", k, PW_SET[k])).join("");
 }
+function renderHouse() {
+  const h=PW.p.house||{}, rows=PW.p.izby, root=pwEl("houseFields");
+  const field=(obj,key,group,index=-1)=>{
+    const val=obj[key]??"", numeric=/^(area_m2|floors|year|heat_loss_kw|buffer_l|min_flow_l_min|max_supply_c|screed_mm|day_goal_c|night_goal_c)$/.test(key);
+    const choices={orientation:["N","NE","E","SE","S","SW","W","NW"],emitter:["radiator","floor","both"]}[key];
+    const attr=`id="home_${index}_${key}" data-home="${group}:${index}:${key}"`;
+    const control=choices?`<select ${attr}><option value="">–</option>${choices.map(v=>`<option value="${v}"${v===val?" selected":""}>${key==="emitter"?esc(t("zariadenie.home_"+v)):v}</option>`).join("")}</select>`:
+      `<input ${attr} type="${numeric?"number":"text"}" ${numeric?'step="any"':group==="sensors"||group==="actuators"?'list="houseEntities"':""} value="${esc(String(Array.isArray(val)?val.join(", "):val))}">`;
+    return `<div class="form"><label for="home_${index}_${key}">${esc(t("zariadenie.home_"+key))}</label>${control}</div>`;
+  };
+  const fields=(obj,keys,group,i)=>keys.split(" ").map(k=>field(obj||{},k,group,i)).join("");
+  root.innerHTML=`<div class="pwgrid">${fields(h,"area_m2 floors year insulation heat_loss_kw ventilation hydraulic buffer_l min_flow_l_min max_supply_c","building")}</div>
+    <h5>${esc(t("zariadenie.home_sensors"))}</h5><div class="pwgrid">${fields(h.sensors,"supply return flow mixing pump power","sensors")}</div>`+
+    rows.map((room,i)=>{
+      const z=room._zone||{};
+      return `<details class="pwroom"><summary>${esc(room.nazov||room.kluc||String(i+1))}</summary><div class="pwgrid">
+        ${fields(z,"emitter circuits orientation day_goal_c night_goal_c floor_finish screed_mm","zone",i)}
+        ${fields(z.sensors,"temperature floor_probe humidity","sensors",i)}
+        ${fields(z.actuators,"valve thermostat","actuators",i)}</div></details>`;
+    }).join("");
+}
+pwEl("houseFields").addEventListener("input",e=>{
+  if(!e.target.dataset.home)return;
+  const [group,index,key]=e.target.dataset.home.split(":"), v=e.target.value.trim();
+  const obj=+index<0?(PW.p.house??={}):(PW.p.izby[index]._zone??={});
+  const dest=["sensors","actuators"].includes(group)?(obj[group]??={}):obj;
+  if(!v)delete dest[key];
+  else dest[key]=key==="circuits"?v.split(",").map(x=>x.trim()).filter(Boolean):e.target.type==="number"?Number(v):v;
+  PW.dirty=true;
+});
+pwEl("houseSetup").addEventListener("toggle",async e=>{
+  if(!e.target.open)return;
+  const r=await api("api/home/sensors").catch(()=>({}));
+  pwEl("houseEntities").innerHTML=(r.entities||[]).map(id=>`<option value="${esc(id)}"></option>`).join("");
+  pwEl("houseSource").textContent=r.ok?t("zariadenie.home_sensors")+" · "+r.entities.length:t("zariadenie.home_manual");
+});
+
 function pwRenderRooms() {
+  renderHouse();
   const rs = PW.p.izby;
   pwEl("pwrooms").innerHTML = rs.map((r, i) => {
     const active = r.ha_live && PW.ha?.selected?.[r.kluc];
@@ -3373,6 +3425,8 @@ function pwShowErr(list) {
 function pwBuild() {
   const pl = JSON.parse(JSON.stringify(PW.p)), z = pl.zariadenie;
   z.vykon_kw = pwNum(z.vykon_kw) ?? z.vykon_kw; z.fazy = Number(z.fazy) || 3;
+  const zones=pl.izby.filter(r=>r._zone && Object.keys(r._zone).some(k=>k!=="room")).map(r=>({...r._zone,room:r.kluc}));
+  if(zones.length||pl.house?.zones)(pl.house??={}).zones=zones;
   pl.izby = pl.izby.map(r => ({kluc: String(r.kluc || "").trim(), nazov: String(r.nazov || "").trim(), esp: r.esp || "", referencna: !!r.referencna,
     min: r.referencna ? null : pwNum(r.min), ha_live: !!r.ha_live, ha: (r.ha || []).slice(0, 5)}));
   const ci = (pl.mantinely.ciel_izby || []).map(pwNum), m = {ciel_izby: ci};
@@ -3416,7 +3470,7 @@ async function loadProfil(force) {
   const r = await api("api/profil"); if (!authed) return;
   if (r.error || !r.profil) { pwEl("pwstat").textContent = r.error || t("zariadenie.profil_zlyhal"); pwEl("pwdot").className = "dot bad"; return; }
   if (PW.dirty && !force) return;
-  PW.data = r; PW.p = JSON.parse(JSON.stringify(r.profil)); PW.p.izby.forEach(x => { x._old = true; });
+  PW.data = r; PW.p = JSON.parse(JSON.stringify(r.profil)); PW.p.izby.forEach(x => { x._old = true; x._zone=PW.p.house?.zones?.find(z=>z.room===x.kluc); });
   pwInitLim(); PW.dirty = false; pwClearErr(); pwRenderAll();
   const bad = Array.isArray(r.chyby) && r.chyby.length;
   pwEl("pwdot").className = "dot " + (bad ? "bad" : "ok");
@@ -3448,6 +3502,7 @@ function pwOnInput(e) {
     if (a[2] === "nazov") { r.nazov = t.value; if (!r._old && !r._keyEdited) { r.kluc = pwSlug(t.value); pwEl("pwr" + i + "k").value = r.kluc; } }
     else if (a[2] === "kluc") { r.kluc = t.value.trim(); r._keyEdited = true; }
     else if (a[2] === "esp") r.esp = t.value;
+    if(isChange && ["nazov","kluc"].includes(a[2]))renderHouse();
     else if (a[2] === "min") r.min = t.value;
     else if (a[2] === "ref") { PW.p.izby.forEach((x, j) => { x.referencna = j === i; if (!x.referencna && (x.min == null || x.min === "")) x.min = 21; }); pwRenderRooms(); }
     else if (a[2] === "live") r.ha_live = t.checked;

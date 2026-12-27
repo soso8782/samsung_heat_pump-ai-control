@@ -9,7 +9,7 @@
           "api_key": "Kľúč integrácie"
         },
         "data_description": {
-          "url": "Napríklad http://10.10.40.30",
+          "url": "Napríklad http://192.168.1.50",
           "api_key": "Kľúč sa pri vytvorení v aplikácii zobrazí iba raz."
         }
       },
@@ -46,48 +46,129 @@
   },
   "entity": {
     "sensor": {
-      "outdoor_temperature": {"name": "Vonkajšia teplota"},
-      "room_temperature": {"name": "Teplota – {room}"},
-      "water_out": {"name": "Výstupná teplota vody"},
-      "water_return": {"name": "Spiatočka vody"},
-      "water_target": {"name": "Cieľová teplota vody podľa krivky"},
-      "water_delta_t": {"name": "Delta T vody"},
-      "compressor_frequency": {"name": "Frekvencia kompresora"},
-      "curve_offset": {"name": "Posun ekvitermickej krivky"},
-      "dhw_temperature": {"name": "Teplota TÚV"},
-      "error_code": {"name": "Chybový kód"},
+      "outdoor_temperature": {
+        "name": "Vonkajšia teplota"
+      },
+      "room_temperature": {
+        "name": "Teplota – {room}"
+      },
+      "water_out": {
+        "name": "Výstupná teplota vody"
+      },
+      "water_return": {
+        "name": "Spiatočka vody"
+      },
+      "water_target": {
+        "name": "Cieľová teplota vody podľa krivky"
+      },
+      "water_delta_t": {
+        "name": "Delta T vody"
+      },
+      "compressor_frequency": {
+        "name": "Frekvencia kompresora"
+      },
+      "curve_offset": {
+        "name": "Posun ekvitermickej krivky"
+      },
+      "dhw_temperature": {
+        "name": "Teplota TÚV"
+      },
+      "error_code": {
+        "name": "Chybový kód"
+      },
       "agent_state": {
         "name": "Stav agenta",
-        "state": {"ok": "V poriadku", "pozor": "Pozor", "problem": "Problém"}
+        "state": {
+          "ok": "V poriadku",
+          "pozor": "Pozor",
+          "problem": "Problém"
+        }
       },
-      "agent_summary": {"name": "Posledné hodnotenie agenta"},
-      "alert_count": {"name": "Poplachy"}
+      "agent_summary": {
+        "name": "Posledné hodnotenie agenta"
+      },
+      "alert_count": {
+        "name": "Poplachy"
+      },
+      "home_heating_type": {
+        "name": "Typ vykurovacieho systému",
+        "state": {
+          "radiators": "Radiátory",
+          "underfloor": "Podlahové",
+          "mixed": "Kombinované"
+        }
+      },
+      "home_zone_count": {
+        "name": "Počet vykurovacích zón"
+      },
+      "home_floor_zone_count": {
+        "name": "Počet podlahových zón"
+      },
+      "home_radiator_zone_count": {
+        "name": "Počet radiátorových zón"
+      },
+      "home_night_schedule": {
+        "name": "Nočný režim",
+        "state": {
+          "off": "Vypnuté",
+          "advise": "Odporúča",
+          "control": "Riadi"
+        }
+      }
     },
     "binary_sensor": {
-      "compressor_running": {"name": "Kompresor beží"},
-      "defrost": {"name": "Odmrazovanie"},
-      "dhw_heating": {"name": "Ohrev TÚV"},
-      "problem": {"name": "Problém"},
-      "esp_online": {"name": "Pripojenie ESP"},
-      "collector_online": {"name": "Pripojenie zberača"},
-      "ha_online": {"name": "Pripojenie Home Assistant"}
+      "compressor_running": {
+        "name": "Kompresor beží"
+      },
+      "defrost": {
+        "name": "Odmrazovanie"
+      },
+      "dhw_heating": {
+        "name": "Ohrev TÚV"
+      },
+      "problem": {
+        "name": "Problém"
+      },
+      "esp_online": {
+        "name": "Pripojenie ESP"
+      },
+      "collector_online": {
+        "name": "Pripojenie zberača"
+      },
+      "ha_online": {
+        "name": "Pripojenie Home Assistant"
+      }
     },
     "select": {
       "agent_mode": {
         "name": "Režim agenta",
-        "state": {"off": "Vypnutý", "advise": "Radí", "control": "Riadi"}
+        "state": {
+          "off": "Vypnutý",
+          "advise": "Radí",
+          "control": "Riadi"
+        }
       }
     },
     "number": {
-      "room_target": {"name": "Cieľová izbová teplota"}
+      "room_target": {
+        "name": "Cieľová izbová teplota"
+      }
     },
     "button": {
-      "run_now": {"name": "Spustiť agenta teraz"},
-      "dhw_boost": {"name": "Spustiť ohrev TÚV"}
+      "run_now": {
+        "name": "Spustiť agenta teraz"
+      },
+      "dhw_boost": {
+        "name": "Spustiť ohrev TÚV"
+      }
     }
   },
   "exceptions": {
-    "action_failed": {"message": "Samsung Heat Pump AI Control odmietla akciu: {error}"},
-    "action_auth": {"message": "Kľúč integrácie bol odmietnutý. Prihlás integráciu znova."}
+    "action_failed": {
+      "message": "Samsung Heat Pump AI Control odmietla akciu: {error}"
+    },
+    "action_auth": {
+      "message": "Kľúč integrácie bol odmietnutý. Prihlás integráciu znova."
+    }
   }
 }

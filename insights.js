@@ -286,8 +286,33 @@ const Insights = (()=>{
       el.innerHTML=renderRadiators(data);
     }catch(e){if(!e.auth) el.innerHTML=note("chyba");}
   }
+  let homeTime=0;
+  async function homeReport(){
+    const panel=$("#floorPanel"), host=$("#floorReport");
+    if(!panel||!host)return;
+    try{
+      const data=await api("api/home/report");
+      if(!data.zones)throw Error();
+      const names=["room","temperature","floor_temp","humidity","trend"];
+      const rows=data.zones.map(r=>[esc(r.name||r.key||"–"),number(r.temperature_c,"°C"),number(r.floor_c,"°C"),number(r.humidity_pct,"%"),number(r.heating_rate_c_per_hour??r.cooling_rate_c_per_hour,"",2)]);
+      const head=names.map(k=>`<th>${esc(t("zariadenie.home_"+k))}</th>`).join("");
+      const body=rows.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
+      const readings=data.measurements.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(String(x.value??"–"))} ${esc(x.unit||"")}</td></tr>`).join("");
+      host.innerHTML=(data.advice[LANG]||[]).map(v=>`<p class="sub">${esc(v)}</p>`).join("")+
+        `<div class="scroll"><table class="i-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
+        (readings?`<details><summary>${esc(t("zariadenie.home_sensors"))}</summary><div class="scroll"><table class="i-table">${readings}</table></div></details>`:"");
+      homeTime=Date.now();
+    }catch{host.textContent=t("zariadenie.home_empty");}
+    panel.hidden=false;
+  }
   function refresh(id){
-    if(id==="analyzy"){if(Date.now()-radTime>=120000) radiators();timeline();}
+    if(id==="analyzy"){
+      const floorOnly=PI?.kurenie==="podlahove";
+      $("#radInfo").closest("section").hidden=floorOnly;
+      if(!floorOnly&&Date.now()-radTime>=120000) radiators();
+      if(Date.now()-homeTime>=120000)homeReport();
+      timeline();
+    }
     if(id==="prehlad"&&Date.now()-lastEnergy>=60000){dates();energy();}
     if(["analyzy","diagnostika"].includes(id)&&Date.now()-lastModel>=300000) model();
   }

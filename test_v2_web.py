@@ -511,7 +511,7 @@ class Http(Tmp):
     def test_admin_only(self):
         for m, p in (("GET", "/api/profil"), ("GET", "/api/profil/esp_entity"), ("GET", "/api/profil/ha_entity"), ("POST", "/api/profil"),
                      ("POST", "/api/profil/predvoleny"), ("POST", "/api/restart"), ("GET", "/api/energia"),
-                     ("POST", "/api/prediction"), ("POST", "/api/prediction/preview"), ("GET", "/api/analyzy/casova-os"), ("GET", "/api/radiatory"), ("GET", "/api/model-domu"), ("GET", "/api/meranie"), ("POST", "/api/meranie"),
+                     ("POST", "/api/prediction"), ("POST", "/api/prediction/preview"), ("GET", "/api/home/sensors"), ("GET", "/api/home/report"), ("GET", "/api/analyzy/casova-os"), ("GET", "/api/radiatory"), ("GET", "/api/model-domu"), ("GET", "/api/meranie"), ("POST", "/api/meranie"),
                      ("GET", "/api/update"), ("POST", "/api/update/check"), ("POST", "/api/update")):
             self.assertEqual(self.req(m, p, self.user, {} if m == "POST" else None)[0], 403, p)
             self.assertEqual(self.req(m, p, None, {} if m == "POST" else None)[0], 401, p)

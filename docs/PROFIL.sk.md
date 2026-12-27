@@ -185,3 +185,7 @@ Nastavenia → **Zariadenie a dom** (len správca). Jedna stránka v 4 sekciách
 
 Tlačidlá: **Uložiť** (chyby sa zobrazia pri poliach), **Obnoviť predvolené** (zmaže `profil.json` → pôvodná inštalácia)
 a po uložení **Reštartovať služby**. Bez reštartu sa zmena neprejaví.
+
+## Voliteľné údaje domu a zón
+
+Pozri [Môj dom](HOME.sk.md) a [vzorový profil](../example-house.json).

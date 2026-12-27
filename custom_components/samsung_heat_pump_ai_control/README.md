@@ -13,6 +13,12 @@ with entities for monitoring and control. Data is read locally (`local_polling`)
 
 The integration does not provide consumption and COP for the Energy dashboard: those stay on the MQTT sensors from `ha_pub.py`.
 
+## Heating profiles in 2.4.0
+
+With [server 4.0.0](https://github.com/soso8782/samsung_heat_pump-ai-control/blob/main/docs/HOME.md) or later, Home Assistant discovers five additional read-only sensors. They show heating system type, total mapped zones, zones with underfloor heating, zones with radiators and the configured night schedule mode. A mixed zone counts once in the total and in both emitter groups. Zero means no matching zones have been mapped. The schedule mode describes configuration, not whether setback is active right now.
+
+Earlier servers keep their existing entities. The optional profile summary contains no HA sensor IDs or room targets. After upgrading, reload the integration and check the device page. No Modbus adapter is required for this integration. It talks to the application's local HTTP API.
+
 ## Installation
 
 **Via HACS (custom repository):**

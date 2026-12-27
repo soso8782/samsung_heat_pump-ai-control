@@ -21,7 +21,7 @@ TEXT_LIMIT = 255
 
 
 def normalize_url(value: str) -> str:
-    """'10.10.40.30' / 'http://10.10.40.30/' -> 'http://10.10.40.30'. ValueError pri neplatnej adrese."""
+    """'192.168.1.50' / 'http://192.168.1.50/' -> 'http://192.168.1.50'. ValueError pri neplatnej adrese."""
     v = (value or "").strip()
     if not v:
         raise ValueError("empty")
@@ -86,6 +86,11 @@ SENSORS: dict[str, Callable[[dict], Any]] = {
     "agent_state": lambda d: _dig(d, "agent", "stav") if _dig(d, "agent", "stav") in AGENT_STATES else None,
     "agent_summary": lambda d: (_text(_dig(d, "agent", "zhrnutie")) or "")[:TEXT_LIMIT] or None,
     "alert_count": lambda d: len(alerts(d)),
+    "home_heating_type": lambda d: _dig(d, "home", "heating_type") if _dig(d, "home", "heating_type") in ("radiators", "underfloor", "mixed") else None,
+    "home_zone_count": lambda d: _num(_dig(d, "home", "zone_count")),
+    "home_floor_zone_count": lambda d: _num(_dig(d, "home", "floor_zone_count")),
+    "home_radiator_zone_count": lambda d: _num(_dig(d, "home", "radiator_zone_count")),
+    "home_night_schedule": lambda d: _dig(d, "home", "night_schedule") if _dig(d, "home", "night_schedule") in MODES else None,
 }
 
 BINARY_SENSORS: dict[str, Callable[[dict], Any]] = {

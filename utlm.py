@@ -457,7 +457,9 @@ def _tick(cfg, c, now=None):
     import noc_voda
     cu = load_cfg(c)
     run = load_run(c)
-    enabled = nm == "control" and cu["sleep_auto"]
+    import profil
+    enabled = (nm == "control" and cu["sleep_auto"] and
+               profil.load()["zariadenie"]["kurenie"] == "radiatory")
     active = (enabled and sleep_window(cu, now) and not load_away(c)
               and not is_dry(cfg) and not abtest.active(c)
               and get_state(c, "mode", "advise") != "off"

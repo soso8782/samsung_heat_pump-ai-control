@@ -43,3 +43,6 @@ class KurenieRoomTarget(KurenieEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_action(model.action_room_target(value))
+        # Aplikácia zmenu potvrdila: ukáž ju hneď, aj keď je obnova dát v pauze po predchádzajúcom stlačení.
+        if self.coordinator.data is not None:
+            self.coordinator.async_set_updated_data({**self.coordinator.data, "ciel_izba": value})

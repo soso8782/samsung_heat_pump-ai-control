@@ -1,12 +1,14 @@
 {
   "domain": "samsung_heat_pump_ai_control",
   "name": "Samsung Heat Pump AI Control",
-  "codeowners": ["@soso8782"],
+  "codeowners": [
+    "@soso8782"
+  ],
   "config_flow": true,
-  "documentation": "https://github.com/soso8782/samsung_heat_pump-ai-control",
+  "documentation": "https://github.com/soso8782/samsung_heat_pump-ai-control-home-assistant-integration",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/soso8782/samsung_heat_pump-ai-control/issues",
+  "issue_tracker": "https://github.com/soso8782/samsung_heat_pump-ai-control-home-assistant-integration/issues",
   "requirements": [],
-  "version": "2.3.0"
+  "version": "2.4.0"
 }

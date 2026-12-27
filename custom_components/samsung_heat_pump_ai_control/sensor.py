@@ -38,6 +38,17 @@ class KurenieSensorDescription(SensorEntityDescription):
 
 
 DESCRIPTIONS: tuple[KurenieSensorDescription, ...] = (
+    KurenieSensorDescription(
+        key="home_heating_type", translation_key="home_heating_type",
+        device_class=SensorDeviceClass.ENUM, options=["radiators", "underfloor", "mixed"],
+    ),
+    KurenieSensorDescription(key="home_zone_count", translation_key="home_zone_count"),
+    KurenieSensorDescription(key="home_floor_zone_count", translation_key="home_floor_zone_count"),
+    KurenieSensorDescription(key="home_radiator_zone_count", translation_key="home_radiator_zone_count"),
+    KurenieSensorDescription(
+        key="home_night_schedule", translation_key="home_night_schedule",
+        device_class=SensorDeviceClass.ENUM, options=list(model.MODES),
+    ),
     KurenieSensorDescription(key="outdoor_temperature", translation_key="outdoor_temperature", **TEMP),
     KurenieSensorDescription(key="water_out", translation_key="water_out", **TEMP),
     KurenieSensorDescription(key="water_return", translation_key="water_return", **TEMP),
@@ -95,6 +106,8 @@ async def async_setup_entry(
     def _discover() -> None:
         new: list[SensorEntity] = []
         for desc in DESCRIPTIONS:
+            if desc.key.startswith("home_") and not isinstance(coordinator.data.get("home"), dict):
+                continue
             if desc.key not in known and (not desc.requires_dhw or model.has_dhw(coordinator.data)):
                 known.add(desc.key)
                 new.append(KurenieSensor(coordinator, desc))
