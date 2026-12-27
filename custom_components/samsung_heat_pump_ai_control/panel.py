@@ -30,8 +30,8 @@ def _entry(hass, entry_id):
 
 
 @websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/panel"})
-@websocket_api.async_response
 @websocket_api.require_admin
+@websocket_api.async_response
 async def ws_panel(hass, connection, msg):
     connection.send_result(msg["id"], [
         {"id": entry.entry_id, "title": entry.title, "url": entry.data[CONF_URL],
@@ -45,8 +45,8 @@ async def ws_panel(hass, connection, msg):
     vol.Required("type"): DOMAIN + "/history",
     vol.Required("entry_id"): str,
 })
-@websocket_api.async_response
 @websocket_api.require_admin
+@websocket_api.async_response
 async def ws_history(hass, connection, msg):
     entry = _entry(hass, msg["entry_id"])
     if entry is None:
@@ -66,8 +66,8 @@ async def ws_history(hass, connection, msg):
     vol.Required("action"): vol.In(ACTIONS),
     vol.Required("values"): dict,
 })
-@websocket_api.async_response
 @websocket_api.require_admin
+@websocket_api.async_response
 async def ws_action(hass, connection, msg):
     entry = _entry(hass, msg["entry_id"])
     if entry is None:
@@ -95,7 +95,7 @@ async def async_setup_panel(hass):
             await panel_custom.async_register_panel(
                 hass, PANEL_PATH, "samsung-heating-panel",
                 sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
-                module_url=JS_URL + "?v=2.7.0", require_admin=True,
+                module_url=JS_URL + "?v=2.7.1", require_admin=True,
             )
 
 

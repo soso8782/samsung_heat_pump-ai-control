@@ -87,11 +87,12 @@ class SamsungHeatingPanel extends HTMLElement {
       const entries = await this._hass.callWS({type: domain + "/panel"});
       if (id !== this.request) return;
       this.entries = entries;
+      this.loadError = "";
       if (!entries.some(entry => entry.id === this.selected)) this.selected = entries[0]?.id;
       if (this.view === "overview") await this.loadHistory();
     } catch (error) {
       this.entries ||= [];
-      this.message = error.message || this.l.offline;
+      this.loadError = this.l.offline;
     } finally {
       this.loading = false;
       this.render();
@@ -250,7 +251,7 @@ class SamsungHeatingPanel extends HTMLElement {
   render() {
     const l = this.l, entry = this.entry, state = entry?.state || {};
     const url = /^https?:\/\//i.test(entry?.url || "") ? entry.url : null;
-    const body = entry ? this[this.view](state) : `<p class="card">${html(this.loading ? l.loading : l.empty)}</p>`;
+    const body = entry ? this[this.view](state) : `<p class="card">${html(this.loading ? l.loading : this.loadError || l.empty)}</p>`;
     this.resizeObserver?.disconnect();
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,system-ui,sans-serif);background:var(--primary-background-color);min-height:100%}
