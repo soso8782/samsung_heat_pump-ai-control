@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.2.2] – 2026-12-27
+
+- The Home Assistant integration can read and update night scheduling and Away settings through the authenticated integration API.
+
 ## [4.2.1] – 2026-12-27
 
 - Settings are grouped by task. Short-cycle analysis now reports missed restarts and the fraction detected.

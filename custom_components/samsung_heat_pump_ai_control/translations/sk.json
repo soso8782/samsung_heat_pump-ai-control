@@ -34,14 +34,68 @@
   "options": {
     "step": {
       "init": {
-        "title": "Voľby Samsung Heat Pump AI Control",
+        "title": "Nastavenia kúrenia",
+        "description": "Vyber kategóriu. Profily zariadenia, integrácie a ďalšie nastavenia nájdeš v [aplikácii kúrenia]({url}).",
+        "menu_options": {
+          "night": "Nočný útlm",
+          "away": "Preč z domu",
+          "agent": "Režim agenta",
+          "target": "Cieľ referenčnej izby",
+          "connection": "Obnova údajov"
+        }
+      },
+      "night": {
+        "title": "Nočný útlm",
+        "description": "Vyber Riadi a zapni automatický režim radiátorov. Dva ciele hlavíc platia pre radiátorový profil. Časy platia v časovom pásme servera kúrenia.\n\n{detail}",
+        "data": {
+          "mode": "Režim nočného útlmu",
+          "sleep_auto": "Automatický režim radiátorov",
+          "delta": "Útlm referenčnej izby (°C)",
+          "bedroom": "Cieľ hlavice v spálni",
+          "kids": "Cieľ hlavice v detskej",
+          "start": "Začiatok cez pracovné dni",
+          "start_we": "Začiatok cez víkend",
+          "wake": "Ranný návrat cez pracovné dni",
+          "wake_we": "Ranný návrat cez víkend"
+        }
+      },
+      "away": {
+        "title": "Preč z domu",
+        "description": "\n\n{detail}",
+        "data": {
+          "prec_mode": "Režim neprítomnosti",
+          "away_value": "Cieľ izby pri neprítomnosti"
+        }
+      },
+      "agent": {
+        "title": "Režim agenta",
+        "description": "\n\n{detail}",
+        "data": {
+          "mode": "Prevádzkový režim"
+        }
+      },
+      "target": {
+        "title": "Cieľ referenčnej izby",
+        "description": "\n\n{detail}",
+        "data": {
+          "value": "Cieľová teplota"
+        }
+      },
+      "connection": {
+        "title": "Obnova údajov",
         "data": {
           "scan_interval": "Interval obnovy (sekundy)"
-        },
-        "data_description": {
-          "scan_interval": "Od 15 do 300 sekúnd."
         }
       }
+    },
+    "abort": {
+      "invalid_auth": "Server odmietol kľúč integrácie. Pripoj integráciu znova.",
+      "cannot_connect": "Aplikácia kúrenia je nedostupná.",
+      "server_upgrade": "Na úpravu rozvrhu tu aktualizuj aplikáciu kúrenia."
+    },
+    "error": {
+      "rejected": "Aplikácia kúrenia odmietla nastavenie.",
+      "cannot_connect": "Nepodarilo sa pripojiť k aplikácii kúrenia."
     }
   },
   "entity": {
@@ -169,6 +223,15 @@
     },
     "action_auth": {
       "message": "Kľúč integrácie bol odmietnutý. Prihlás integráciu znova."
+    }
+  },
+  "selector": {
+    "control_mode": {
+      "options": {
+        "off": "Vypnuté",
+        "advise": "Len radí",
+        "control": "Riadi"
+      }
     }
   }
 }

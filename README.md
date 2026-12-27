@@ -11,7 +11,7 @@ If this project saves you money or time, you can buy me a coffee via PayPal or K
 [![Version](https://img.shields.io/github/v/tag/soso8782/samsung_heat_pump-ai-control?label=version&sort=semver)](https://github.com/soso8782/samsung_heat_pump-ai-control/tags)
 ![Python](https://img.shields.io/badge/python-3.11%2B%20(stdlib)-blue)
 
-**[4.2.1](CHANGELOG.md)** · [Quick start](#installation) · [Home setup](docs/HOME.md) · [All documentation](docs/README.md) · [Troubleshooting](docs/HOME.md#troubleshooting)
+**[4.2.2](CHANGELOG.md)** · [Quick start](#installation) · [Home setup](docs/HOME.md) · [All documentation](docs/README.md) · [Troubleshooting](docs/HOME.md#troubleshooting)
 
 Track room temperatures, electricity use, compressor starts and COP on a Samsung EHS heat pump. The server runs locally on Linux with Python 3.11+ and SQLite. An ESPHome bridge reads the Samsung NASA bus. Home Assistant adds optional room and manifold measurements. Paid AI calls are optional.
 

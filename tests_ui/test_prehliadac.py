@@ -283,6 +283,7 @@ class Prehliadac(unittest.TestCase):
         page.evaluate("location.hash = '#profsettings'")
         page.wait_for_function("document.getElementById('settings-tab-heating').getAttribute('aria-selected') === 'true'")
         self.assertTrue(page.locator("#profsettings").is_visible())
+        page.locator("#settings-tab-integrations").click()
         for width in (390, 360, 320):
             page.set_viewport_size({"width": width, "height": 844})
             page.locator("#settings-tab-integrations").click()

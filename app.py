@@ -1933,6 +1933,9 @@ class H(BaseHTTPRequestHandler):
                 profile = profil.load()
                 data = ha_api.build_state(st, int(time.time()), names=profile["esp"]["entity"])
                 data["home"] = ha_api.home_summary(profile, st.get("utlm"))
+                night_schedule = ha_api.night_schedule(st.get("utlm"))
+                if night_schedule is not None:
+                    data["night_schedule"] = night_schedule
                 from zone_telemetry import build_zone_telemetry
                 zones = build_zone_telemetry(cfg)
                 if zones:

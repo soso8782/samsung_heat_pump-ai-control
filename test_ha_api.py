@@ -127,6 +127,14 @@ class Stav(unittest.TestCase):
 
 
 class Akcie(unittest.TestCase):
+    def test_night_schedule_uses_local_times_and_limits_payload(self):
+        schedule = ha_api.night_schedule({
+            "cfg": {"wake": "05:30", "kids": 22, "secret": "excluded"},
+            "wake": 1798410000, "mode": "control", "prec_mode": "off",
+        })
+        self.assertEqual(schedule, {"wake": "05:30", "kids": 22, "mode": "control", "prec_mode": "off"})
+        self.assertEqual(ha_api.dispatch({}, "/api/ha/v1/night_schedule", {"ha_pritomnost": "person.test"}, None)[0], 400)
+
     def test_validate(self):
         v = ha_api.validate_action
         self.assertTrue(v("/api/ha/v1/mode", {"mode": "advise"})[0])

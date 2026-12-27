@@ -34,14 +34,68 @@
   "options": {
     "step": {
       "init": {
-        "title": "Samsung Heat Pump AI Control options",
+        "title": "Heating settings",
+        "description": "Choose a category. For installation profiles, integrations and advanced settings, [open the heating app]({url}).",
+        "menu_options": {
+          "night": "Night schedule",
+          "away": "Away from home",
+          "agent": "Agent mode",
+          "target": "Reference room target",
+          "connection": "Data refresh"
+        }
+      },
+      "night": {
+        "title": "Night schedule",
+        "description": "Select Control and enable the automatic radiator schedule to apply the two radiator targets on radiator profiles. Times use the heating server’s time zone.\n\n{detail}",
+        "data": {
+          "mode": "Night schedule mode",
+          "sleep_auto": "Automatic radiator schedule",
+          "delta": "Reference room setback (°C)",
+          "bedroom": "Bedroom radiator target",
+          "kids": "Children’s room radiator target",
+          "start": "Weekday evening start",
+          "start_we": "Weekend evening start",
+          "wake": "Weekday morning restore",
+          "wake_we": "Weekend morning restore"
+        }
+      },
+      "away": {
+        "title": "Away from home",
+        "description": "\n\n{detail}",
+        "data": {
+          "prec_mode": "Away mode",
+          "away_value": "Room target while away"
+        }
+      },
+      "agent": {
+        "title": "Agent mode",
+        "description": "\n\n{detail}",
+        "data": {
+          "mode": "Operating mode"
+        }
+      },
+      "target": {
+        "title": "Reference room target",
+        "description": "\n\n{detail}",
+        "data": {
+          "value": "Setpoint"
+        }
+      },
+      "connection": {
+        "title": "Data refresh",
         "data": {
           "scan_interval": "Refresh interval (seconds)"
-        },
-        "data_description": {
-          "scan_interval": "From 15 to 300 seconds."
         }
       }
+    },
+    "abort": {
+      "invalid_auth": "The integration key was rejected. Reconnect the integration.",
+      "cannot_connect": "The heating app is unavailable.",
+      "server_upgrade": "Update the heating app to edit the schedule here."
+    },
+    "error": {
+      "rejected": "The heating app did not accept the setting.",
+      "cannot_connect": "Could not reach the heating app."
     }
   },
   "entity": {
@@ -169,6 +223,15 @@
     },
     "action_auth": {
       "message": "The integration key was rejected. Re-authenticate the integration."
+    }
+  },
+  "selector": {
+    "control_mode": {
+      "options": {
+        "off": "Off",
+        "advise": "Advise only",
+        "control": "Control"
+      }
     }
   }
 }

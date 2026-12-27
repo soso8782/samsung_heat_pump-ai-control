@@ -206,6 +206,7 @@ ACTIONS = {
     "/api/ha/v1/room_target": "room_target_post",
     "/api/ha/v1/tuv_boost": "tuv_boost_post",
     "/api/ha/v1/run_now": "_run_now",
+    "/api/ha/v1/night_schedule": "_night_schedule",
 }
 
 
@@ -267,11 +268,34 @@ def to_app_body(path, body):
     return body
 
 
+NIGHT_FIELDS = frozenset({"mode", "sleep_auto", "delta", "start", "start_we",
+                          "wake", "wake_we", "bedroom", "kids", "prec_mode", "away_value"})
+
+
+def night_schedule(status):
+    cfg = (status or {}).get("cfg")
+    if not isinstance(cfg, dict):
+        return None
+    result = {k: v for k, v in cfg.items() if k in NIGHT_FIELDS}
+    result.update(mode=status.get("mode"), prec_mode=status.get("prec_mode"))
+    return result
+
+
+def _night_schedule(cfg, body, who, app_module=None):
+    if app_module is None:
+        import app as app_module
+    return app_module.utlm_post(cfg, body, "admin", i18n.home_lang(cfg))
+
+
 def dispatch(cfg, path, body, app_module, who="home-assistant"):
     """Overí vstup a vykoná akciu. Vracia (http_status, dict). `app_module` = modul app (kvôli room_target_post, tuv_boost_post)."""
     ok, err = validate_action(path, body, i18n.home_lang(cfg))
     if not ok:
         return (404 if path not in ACTIONS else 400), {"error": err}
+    if path.endswith("/night_schedule"):
+        if not body or set(body) - NIGHT_FIELDS:
+            return 400, {"error": tr("srv.ha_api.neplatne_telo", i18n.home_lang(cfg))}
+        return _night_schedule(cfg, body, who, app_module)
     name = ACTIONS[path]
     fn = globals()[name] if name.startswith("_") else getattr(app_module, name)
     return fn(cfg, to_app_body(path, body), who)
