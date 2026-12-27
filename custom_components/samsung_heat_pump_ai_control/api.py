@@ -63,6 +63,10 @@ class KurenieClient:
             raise KurenieConnectionError("unsupported API response")
         return data
 
+    async def async_get_history(self) -> list:
+        data = await self._request("GET", "/api/ha/v1/history")
+        return data if isinstance(data, list) else []
+
     async def async_post(self, path: str, body: dict) -> dict[str, Any]:
         data = await self._request("POST", path, body)
         return data if isinstance(data, dict) else {}

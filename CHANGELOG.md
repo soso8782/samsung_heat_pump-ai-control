@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.0] – 2026-12-27
+
+- The Home Assistant sidebar API provides hourly water temperature history and night schedule status.
+
 ## [4.2.2] – 2026-12-27
 
 - The Home Assistant integration can read and update night scheduling and Away settings through the authenticated integration API.

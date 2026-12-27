@@ -1926,6 +1926,15 @@ class H(BaseHTTPRequestHandler):
                 return self.send(405, {"error": "method not allowed"}, headers=[("Allow", "POST")])
             if not u.path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
+            if u.path == "/api/ha/v1/history":
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                now = int(time.time())
+                end = now - now % 3600 + 3600
+                keys = {"tw2": "supply", "tw1": "return", "wl": "target", "vonku": "outdoor"}
+                hours = hour_stats(cfg, end - 24 * 3600, min(end, now))
+                return self.send(200, [dict(ts=row["ts"], **{label: row.get(key) for key, label in keys.items()})
+                                       for row in hours])
             if u.path == ha_api.PATH_STATE:   # integrácia Home Assistant: vlastný kľúč (Authorization: Bearer)
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -1936,6 +1945,14 @@ class H(BaseHTTPRequestHandler):
                 night_schedule = ha_api.night_schedule(st.get("utlm"))
                 if night_schedule is not None:
                     data["night_schedule"] = night_schedule
+                    runtime = st["utlm"]
+                    data["night_state"] = {
+                        "phase": runtime.get("state"),
+                        "next_change": runtime.get("next_change"),
+                        "radiators": {room: {k: row.get(k) for k in ("original", "applied", "manual")}
+                                      for room, row in (runtime.get("radiators") or {}).get("rooms", {}).items()
+                                      if room in ("spalna", "detska")},
+                    }
                 from zone_telemetry import build_zone_telemetry
                 zones = build_zone_telemetry(cfg)
                 if zones:

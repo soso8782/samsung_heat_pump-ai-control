@@ -303,6 +303,50 @@ class Prehliadac(unittest.TestCase):
         visit_extras(zber, page)
         self.finish(zber, ctx)
 
+    def test_sidebar_dashboard(self):
+        page = self.browser.new_page(viewport={"width": 360, "height": 780})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        try:
+            page.set_content("<samsung-heating-panel></samsung-heating-panel>")
+            page.add_script_tag(path=os.path.join(REPO, "custom_components", "samsung_heat_pump_ai_control", "panel.js"))
+            page.evaluate("""() => {
+                const state = {
+                  voda: {vystup: 36, spiatocka: 31},
+                  izby: [{nazov: 'Spálňa', teplota: 22}],
+                  night_schedule: {mode: 'control', sleep_auto: true, delta: -.5, bedroom: 22,
+                    kids: 22, start: '22:00', start_we: '22:00', wake: '05:30', wake_we: '06:00'},
+                  night_state: {phase: 'night'}
+                };
+                document.querySelector('samsung-heating-panel').hass = {
+                  language: 'sk',
+                  callWS: async msg => {
+                    if (msg.type.endsWith('/history')) return [{ts: 1798387200, supply: 37, return: 31}, {ts: 1798390800, supply: 36, return: 30}];
+                    if (msg.type.endsWith('/action')) {
+                      window.lastAction = msg;
+                      Object.assign(state.night_schedule, msg.values);
+                      return null;
+                    }
+                    return [{id:'test', title:'Samsung', online: true, url:'http://example.test', state}];
+                  }
+                };
+            }""")
+            page.wait_for_selector("canvas")
+            self.assertTrue(page.get_by_text("Spálňa").is_visible())
+            page.get_by_role("button", name="Nočný útlm", exact=True).click()
+            self.assertTrue(page.get_by_text("Nočný útlm prebieha").is_visible())
+            field = page.locator("input[name=kids]")
+            self.assertEqual(field.input_value(), "22")
+            field.fill("22.5")
+            page.get_by_role("button", name="Uložiť").click()
+            page.wait_for_function("window.lastAction?.values.kids === '22.5'")
+            page.get_by_text("Uložené do aplikácie kúrenia.").wait_for()
+            self.assertEqual(field.input_value(), "22.5")
+            self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 360)
+            self.assertEqual(errors, [])
+        finally:
+            page.close()
+
     def test_admin_sk(self):
         self.run_admin("sk-SK")
 

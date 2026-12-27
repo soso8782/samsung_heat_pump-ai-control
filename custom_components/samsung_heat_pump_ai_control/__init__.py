@@ -5,6 +5,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import KurenieClient
+from .panel import async_setup_panel, async_remove_panel_if_last
 from .const import CONF_API_KEY, CONF_URL, PLATFORMS
 from .coordinator import KurenieConfigEntry, KurenieCoordinator
 
@@ -17,6 +18,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KurenieConfigEntry) -> b
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_setup_panel(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -27,4 +29,7 @@ async def _async_options_updated(hass: HomeAssistant, entry: KurenieConfigEntry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: KurenieConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        async_remove_panel_if_last(hass, entry.entry_id)
+    return unloaded

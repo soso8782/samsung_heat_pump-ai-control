@@ -1,0 +1,106 @@
+"""Home Assistant sidebar panel and admin-only commands."""
+from asyncio import Lock
+from pathlib import Path
+
+import voluptuous as vol
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
+
+from .api import KurenieError
+from .const import CONF_URL, DOMAIN
+
+PANEL_PATH = "samsung-heat-pump"
+JS_URL = "/samsung_heat_pump_ai_control_panel.js"
+INIT_KEY = DOMAIN + "_panel_initialized"
+ACTIONS = {
+    "night": "/api/ha/v1/night_schedule",
+    "away": "/api/ha/v1/night_schedule",
+    "mode": "/api/ha/v1/mode",
+    "target": "/api/ha/v1/room_target",
+    "boost": "/api/ha/v1/tuv_boost",
+    "run": "/api/ha/v1/run_now",
+}
+
+
+def _entry(hass, entry_id):
+    return next((entry for entry in hass.config_entries.async_entries(DOMAIN)
+                 if entry.entry_id == entry_id and entry.state is ConfigEntryState.LOADED), None)
+
+
+@websocket_api.websocket_command({vol.Required("type"): DOMAIN + "/panel"})
+@websocket_api.async_response
+@websocket_api.require_admin
+async def ws_panel(hass, connection, msg):
+    connection.send_result(msg["id"], [
+        {"id": entry.entry_id, "title": entry.title, "url": entry.data[CONF_URL],
+         "state": entry.runtime_data.data, "online": entry.runtime_data.last_update_success}
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED
+    ])
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): DOMAIN + "/history",
+    vol.Required("entry_id"): str,
+})
+@websocket_api.async_response
+@websocket_api.require_admin
+async def ws_history(hass, connection, msg):
+    entry = _entry(hass, msg["entry_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "Heating installation unavailable.")
+        return
+    try:
+        data = await entry.runtime_data.client.async_get_history()
+    except KurenieError:
+        connection.send_result(msg["id"], [])
+        return
+    connection.send_result(msg["id"], data)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): DOMAIN + "/action",
+    vol.Required("entry_id"): str,
+    vol.Required("action"): vol.In(ACTIONS),
+    vol.Required("values"): dict,
+})
+@websocket_api.async_response
+@websocket_api.require_admin
+async def ws_action(hass, connection, msg):
+    entry = _entry(hass, msg["entry_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "Heating installation unavailable.")
+        return
+    try:
+        await entry.runtime_data.async_action((ACTIONS[msg["action"]], msg["values"]))
+    except HomeAssistantError as error:
+        connection.send_error(msg["id"], "action_failed", str(error))
+        return
+    connection.send_result(msg["id"])
+
+
+async def async_setup_panel(hass):
+    lock = hass.data.setdefault(INIT_KEY + "_lock", Lock())
+    async with lock:
+        if INIT_KEY not in hass.data:
+            await hass.http.async_register_static_paths([
+                StaticPathConfig(JS_URL, str(Path(__file__).with_name("panel.js")), False)
+            ])
+            for handler in (ws_panel, ws_history, ws_action):
+                websocket_api.async_register_command(hass, handler)
+            hass.data[INIT_KEY] = True
+        if PANEL_PATH not in hass.data.get(frontend.DATA_PANELS, {}):
+            await panel_custom.async_register_panel(
+                hass, PANEL_PATH, "samsung-heating-panel",
+                sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
+                module_url=JS_URL + "?v=2.7.0", require_admin=True,
+            )
+
+
+def async_remove_panel_if_last(hass, entry_id):
+    if any(entry.entry_id != entry_id and entry.state is ConfigEntryState.LOADED
+           for entry in hass.config_entries.async_entries(DOMAIN)):
+        return
+    frontend.async_remove_panel(hass, PANEL_PATH)

@@ -166,7 +166,7 @@ class Subory(unittest.TestCase):
         self.assertEqual(m["domain"], "samsung_heat_pump_ai_control")
         self.assertTrue(m["config_flow"])
         self.assertEqual(m["iot_class"], "local_polling")
-        self.assertEqual(m["version"], "2.6.0")
+        self.assertEqual(m["version"], "2.7.0")
         self.assertEqual(m["codeowners"], ["@soso8782"])
         self.assertEqual(load("../../hacs.json"), {"name": "Samsung Heat Pump AI Control", "render_readme": True})
 
