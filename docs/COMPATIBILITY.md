@@ -15,10 +15,14 @@ For installations with two independently instrumented circuits, compare the [ups
 | [mab-wien](https://github.com/mab-wien/home-assistant-samsung-ehs-control/tree/main/docs/nasa) | Compare field-setting readbacks, raw diagnostic traces and controller variants | Also uses the Beormund bridge |
 | [Andy Harding](https://github.com/andyharding1983/ha-samsung-ehs) | Simulator, emitter-aware weather compensation, learned offsets, energy accounting during defrost | MIM-B19N hardware path |
 | [StackOverflowEx](https://github.com/StackOverflowEx/Samsung-Modbus-Heatpump) | User-editable device templates and capability discovery | Modbus gateway. Message binding can write configuration |
-| [Glyn Hudson](https://github.com/glynhudson/samsung-modbus-mim-b19n) | Small Gen 6 measurement example for checking a future adapter | MIM-B19N |
+| [Glyn Hudson](https://github.com/glynhudson/samsung-modbus-mim-b19n) | Small Gen 6 measurement example | MIM-B19N |
 | [danhalson](https://github.com/danhalson/samsung-ashp-mqtt/blob/main/samsung-modbus.py) | Compare register mappings with the preceding example | The example writes binding registers. Do not treat it as a passive reader |
 | [jotuera](https://github.com/jotuera/immergas-modbus-bms-nasa-opentherm-hub) | Separate protocol modules and restrict write operations | Designed for Immergas combinations, not a drop-in Samsung bridge |
 | [omerfaruk-aran](https://github.com/omerfaruk-aran/esphome_samsung_hvac_bus) | Identify NASA versus non-NASA equipment before setup | Alternative ESPHome component with different configuration |
 | [HeatpumpWeb](https://github.com/yo5ptd/HeatpumpWeb) | Small standalone monitoring interface | Arduino/Wemos prototype |
 
 The review did not install another bus controller, copy external drivers or modify firmware. For a future hardware adapter, start with recorded data and compare units, timestamps and availability against a known instrument. Avoid multiple independent controllers writing the same setting.
+
+### Optional zone readings
+
+If the bridge already exposes a supported zone measurement, set its exact collector entity name (temperature readings must use °C) in `NASA_OPTIONAL_ENTITIES`. The app shows mapped readings under Analytics and shares them with the Home Assistant integration through its existing authenticated API. Values appear only while fresh. Unmapped zone measurements do not create Home Assistant entities.

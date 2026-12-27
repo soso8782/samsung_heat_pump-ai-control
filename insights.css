@@ -32,3 +32,14 @@
 #energyPanel .stat .v,#houseInfo .stat .v{font-variant-numeric:tabular-nums}
 @media(max-width:540px){#instrumentForm input,#instrumentForm select{font-size:16px}#energyDay{width:100%}}
 .timeline-day{display:flex;align-items:center;gap:8px;font-size:13px}.timeline-day input{min-height:36px;padding:5px 8px;color:inherit;background:var(--panel,#151a20);border:1px solid var(--line,#39414b);border-radius:8px}.timeline-chart{overflow-x:auto;margin-top:12px}.timeline-chart svg{display:block;width:100%;min-width:680px;height:auto}.timeline-legend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0;color:var(--muted,#9aa5b1);font-size:12px}.timeline-legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%}
+.analysis-group{margin:0 0 16px;min-width:0}
+.analysis-group>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--ink);font:600 17px/1.35 var(--f-display);padding:2px 0}
+.analysis-group>summary::-webkit-details-marker{display:none}
+.analysis-group>summary::before{content:"›";display:inline-grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border:1px solid var(--line-2);border-radius:50%;color:var(--copper-ink);font-size:22px;line-height:1;transition:transform .15s ease}
+.analysis-group[open]>summary::before{transform:rotate(90deg)}
+.analysis-group>.analysis-card{margin-top:16px}
+.analysis-group>.analysis-card h2{margin:0 0 8px;font-size:16px}
+.analysis-group>.panel{margin-top:12px}
+.analysis-group .i-table{min-width:480px}
+@media(max-width:600px){.analysis-group{padding:14px}.analysis-group>summary{font-size:16px}.analysis-group .i-table{min-width:460px}}
+@media(prefers-reduced-motion:reduce){.analysis-group>summary::before{transition:none}}

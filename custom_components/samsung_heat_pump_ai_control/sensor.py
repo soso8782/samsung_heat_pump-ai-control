@@ -116,6 +116,11 @@ async def async_setup_entry(
             if uid not in known:
                 known.add(uid)
                 new.append(KurenieRoomSensor(coordinator, room["kluc"]))
+        for item in model.zone_telemetry(coordinator.data):
+            uid = "zone_telemetry_" + item["key"].replace(":", "_").replace(".", "_")
+            if uid not in known:
+                known.add(uid)
+                new.append(KurenieOptionalZoneSensor(coordinator, item["key"]))
         if new:
             async_add_entities(new)
 
@@ -160,3 +165,36 @@ class KurenieRoomSensor(KurenieEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return model.room_attributes(self.coordinator.data, self._room_key)
+
+
+class KurenieOptionalZoneSensor(KurenieEntity, SensorEntity):
+    """Numeric sensor explicitly mapped by NASA_OPTIONAL_ENTITIES."""
+
+    def __init__(self, coordinator: KurenieCoordinator, key: str) -> None:
+        super().__init__(coordinator, "zone_telemetry_" + key.replace(":", "_").replace(".", "_"))
+        self._telemetry_key = key
+        item = self._item()
+        if item and item["unit"] == "°C":
+            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _item(self) -> dict | None:
+        return next((row for row in model.zone_telemetry(self.coordinator.data) if row["key"] == self._telemetry_key), None)
+
+    @property
+    def name(self) -> str:
+        item = self._item()
+        return item["entity"] if item else self._telemetry_key
+
+    @property
+    def native_value(self) -> Any:
+        item = self._item()
+        return item["value"] if item else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        item = self._item()
+        if not item:
+            return {"status": "missing"}
+        return {"message": item["message"], "status": item["status"], "age_s": item["age_s"]}

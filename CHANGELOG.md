@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.2.0] – 2026-12-27
+
+- Analytics groups panels by task.
+- The offline simulator covers radiators, underfloor and mixed heating.
+- Optional NASA zone readings are available in the web application and Home Assistant.
+
 ## [4.1.0] – 2026-12-27
 
 - Analytics shows the observed heating curve and its holdout error.

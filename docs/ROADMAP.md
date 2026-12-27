@@ -13,3 +13,9 @@
 ## Analysis in 4.1
 
 Analytics includes an observed heating curve, historical short-cycle warnings and a NASA reading inventory. The curve summarizes past water targets by outdoor temperature. Its holdout error measures how well the fit reproduces historical targets. Comfort-based corrections require separate validation. The warning history compares signals made from contemporaneous telemetry against later short restarts. The inventory reports the availability of readings collected by the existing bridge. A missing reading alone cannot identify the hardware capability.
+
+## Next iteration
+
+- Organize Analytics around daily operation, heating analysis and available measurements.
+- Extend the offline simulator with radiator, underfloor and mixed profiles, including sensor loss and schedule changes.
+- Show optional NASA telemetry for each configured zone in the web app and Home Assistant.

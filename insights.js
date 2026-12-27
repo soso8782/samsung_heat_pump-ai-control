@@ -324,13 +324,27 @@ const Insights = (()=>{
     } catch {host.innerHTML=note("chyba");}
   }
   async function nasaCapabilities(){
-    const host=$("#nasaCapabilities");
-    try {
-      const data=await api("api/analyzy/nasa");
-      host.innerHTML=table(["nasa_title","nasa_status","nasa_age"],data.map(row=>[
+    const host=$("#nasaCapabilities"), zones=$("#zoneData");
+    const nasaRequest=api("api/analyzy/nasa").then(data=>{
+      host.innerHTML=table(["nasa_title","nasa_status","nasa_age"],(Array.isArray(data)?data:[]).map(row=>[
         esc(row.label),esc(label(row.status)),number(row.age_s==null?null:row.age_s/60,"min",0)
       ]));
-    } catch {host.innerHTML=note("chyba");}
+    }).catch(()=>{host.innerHTML=note("chyba");});
+    const zonesRequest=api("api/analyzy/zones").then(data=>{
+      const rows=Array.isArray(data)?data:(data?.zones||data?.zone_telemetry||[]);
+      if(!zones||!rows.length){if(zones) zones.hidden=true;return;}
+      zones.hidden=false;
+      zones.innerHTML=`<h3>${esc(t("analyzy.zones_title"))}</h3>`+table(["zone","zone_value","zone_status","zone_age"],rows.map(row=>{
+        const status=String(row.status||((row.value==null)?"missing":"ok")).toLowerCase();
+        const statusKey=status.includes("stale")?"zone_stale":status.includes("missing")||status.includes("unavailable")?"zone_missing":"zone_ok";
+        const mapped=row.label||row.name||row.entity||row.key||"–";
+        const message=row.message&&row.message!==mapped?` · ${row.message}`:"";
+        return [esc(String(mapped)+message),
+          row.value==null?"–":esc(String(row.value)+(row.unit?" "+row.unit:"")),
+          esc(label(statusKey)),number(row.age_s,"s",0)];
+      }));
+    }).catch(()=>{if(zones)zones.hidden=true;});
+    await Promise.all([nasaRequest,zonesRequest]);
   }
   async function cycleRisk(day){
     const host=$("#cycleRisk");

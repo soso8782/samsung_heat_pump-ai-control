@@ -32,3 +32,7 @@ Run `python3 simulate_floor.py` from the repository root. It uses synthetic data
 - **No trend** — check room history in the daily view. The app needs at least two valid readings spanning 15 minutes.
 - **Warning at zero flow** — check whether the pump was actually running. A snapshot during an idle period cannot diagnose a restriction.
 - **Different local time** — the installer uses Europe/Bratislava. Review the systemd timezone and local scheduling before relying on automatic actions.
+
+### Simulator profiles and scenarios
+
+Use `--emitters radiator`, `--emitters floor` or `--emitters mixed`. The available scenarios are `baseline`, `manual_override`, `missing_sensor` and `morning_recovery`. For example, run `python3 simulate_floor.py --emitters floor --scenario morning_recovery` to see the response of the synthetic floor model after a scheduled setback. These traces help test the application. Their parameters are illustrative.

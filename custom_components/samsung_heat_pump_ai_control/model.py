@@ -124,6 +124,32 @@ def rooms(d: dict) -> list[dict]:
     return [x for x in r if isinstance(x, dict) and x.get("kluc")] if isinstance(r, list) else []
 
 
+def zone_telemetry(d: dict) -> list[dict]:
+    """Mapped optional telemetry supplied by app API v1, if available."""
+    rows = d.get("zone_telemetry") if isinstance(d, dict) else None
+    result = []
+    if not isinstance(rows, list):
+        return result
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("key"), str) or not row["key"]:
+            continue
+        if not isinstance(row.get("entity"), str) or not row["entity"].strip():
+            continue
+        status = row.get("status") if row.get("status") in ("fresh", "stale", "missing") else "missing"
+        value = row.get("value")
+        value = _num(value) if status == "fresh" else None
+        result.append({
+            "key": row["key"],
+            "message": _text(row.get("message")) or row["key"],
+            "entity": row["entity"],
+            "status": status,
+            "age_s": _num(row.get("age_s")),
+            "value": value,
+            "unit": "°C" if row.get("unit") == "°C" else None,
+        })
+    return result
+
+
 def room_temperature(d: dict, key: str) -> float | int | None:
     for r in rooms(d):
         if r["kluc"] == key:

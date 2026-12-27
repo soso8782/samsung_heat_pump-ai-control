@@ -1933,6 +1933,10 @@ class H(BaseHTTPRequestHandler):
                 profile = profil.load()
                 data = ha_api.build_state(st, int(time.time()), names=profile["esp"]["entity"])
                 data["home"] = ha_api.home_summary(profile, st.get("utlm"))
+                from zone_telemetry import build_zone_telemetry
+                zones = build_zone_telemetry(cfg)
+                if zones:
+                    data["zone_telemetry"] = zones
                 return self.send(200, data)
             ident = self.identity(cfg)
             if not ident:
@@ -1967,6 +1971,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/analyzy/krivka":
                 import curve_advice
                 return self.send(200, curve_advice.report(cfg))
+            if u.path == "/api/analyzy/zones":
+                from zone_telemetry import build_zone_telemetry
+                return self.send(200, build_zone_telemetry(cfg))
             if u.path == "/api/analyzy/nasa":
                 import nasa_capabilities
                 return self.send(200, nasa_capabilities.report(cfg))
