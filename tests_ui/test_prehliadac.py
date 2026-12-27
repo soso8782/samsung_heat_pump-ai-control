@@ -280,8 +280,12 @@ class Prehliadac(unittest.TestCase):
         page.evaluate("location.hash = '#hasettings'")
         page.wait_for_function("document.getElementById('settings-tab-integrations').getAttribute('aria-selected') === 'true'")
         self.assertTrue(page.locator("#haform").is_visible())
+        page.evaluate("location.hash = '#profsettings'")
+        page.wait_for_function("document.getElementById('settings-tab-heating').getAttribute('aria-selected') === 'true'")
+        self.assertTrue(page.locator("#profsettings").is_visible())
         for width in (390, 360, 320):
             page.set_viewport_size({"width": width, "height": 844})
+            page.locator("#settings-tab-integrations").click()
             dims = page.evaluate("""() => {
                 const help = document.querySelector('[data-i18n="nastavenia.haint_popis"]');
                 const nav = document.getElementById('settingsNav');
@@ -291,6 +295,9 @@ class Prehliadac(unittest.TestCase):
             self.assertLessEqual(dims[0], dims[1], (locale, width, dims))
             self.assertLessEqual(dims[2], dims[3], (locale, width, dims))
             self.assertGreaterEqual(dims[4], dims[5], (locale, width, dims))
+            self.assertTrue(page.locator("#cfsettings").is_visible(), (locale, width))
+            page.locator("#settings-tab-heating").click()
+            self.assertTrue(page.locator("#nightSettings").is_visible(), (locale, width))
         page.set_viewport_size({"width":1280, "height":900})
         visit_extras(zber, page)
         self.finish(zber, ctx)
