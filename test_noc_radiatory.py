@@ -70,6 +70,11 @@ class RadiatorTests(unittest.TestCase):
         nr.tick(self.cfg, self.db, 1800000060, True, {"bedroom": 18.0, "kids": 19.0})
         self.assertIn(("climate.spalna_radiator", 18.0), self.writes)
 
+    def test_confirmation_accepts_delayed_update(self):
+        with mock.patch.object(nr, "_read", side_effect=[(30, "heat"), (22, "heat")]) as read, mock.patch.object(nr.time, "sleep"):
+            self.assertTrue(nr._confirmed(self.cfg, "climate.example", 22))
+            self.assertEqual(read.call_count, 2)
+
     def test_dry_run_never_writes(self):
         self.cfg["DRY_RUN"] = "1"
         nr.tick(self.cfg, self.db, 1800000000, True, {"bedroom": 18.0, "kids": 19.0})

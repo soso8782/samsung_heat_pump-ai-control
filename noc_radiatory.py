@@ -6,6 +6,7 @@ restarts do not lose the original setpoints or overwrite a user's later changes.
 import datetime
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -151,8 +152,7 @@ def tick(cfg, c, now, active, u):
                     original = entry["original"]
                     if abs(current - original) > 0.11:
                         _write(cfg, entity, original)
-                        actual, mode = _read(cfg, entity)
-                        if mode != "heat" or abs(actual - original) > 0.11:
+                        if not _confirmed(cfg, entity, original):
                             raise OSError("radiator restore verification failed")
                 state["rooms"].pop(room, None)
                 continue
@@ -175,8 +175,7 @@ def tick(cfg, c, now, active, u):
             entry["applied"] = desired
             _save(c, state)
             _write(cfg, entity, desired)
-            actual, mode = _read(cfg, entity)
-            if mode != "heat" or abs(actual - desired) > 0.11:
+            if not _confirmed(cfg, entity, desired):
                 raise OSError("radiator setpoint verification failed")
         except Exception as e:
             state["errors"][room] = str(e)[:240]
@@ -184,6 +183,22 @@ def tick(cfg, c, now, active, u):
             if entry:
                 state["rooms"][room] = entry
     _save(c, state)
+
+
+def _confirmed(cfg, entity, target):
+    """Allow HA to publish a delayed update from the radiator."""
+    for delay in (0, 1, 2):
+        if delay:
+            time.sleep(delay)
+        try:
+            actual, mode = _read(cfg, entity)
+        except (OSError, ValueError):
+            continue
+        if mode != "heat":
+            return False
+        if abs(actual - target) <= 0.11:
+            return True
+    return False
 
 
 def status(c):
