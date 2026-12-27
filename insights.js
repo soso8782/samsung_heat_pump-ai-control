@@ -205,7 +205,57 @@ const Insights = (()=>{
       try{updateView(await api("api/update",{sha}));}catch(e){if(!e.auth) poll();}
     };
   }
+  let radTime=0;
+  const radLabel = k=>esc(label("rad_"+k));
+  const radTimeText = ts=>new Date(ts*1000).toLocaleString(LOCALE,{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+  function renderRadiators(d){
+    const l=d.live||{}, ns=d.nights||[], latest=ns[0], records=d.changes||[];
+    const goal=(v,mode)=>mode==="off"?radLabel("off"):mode?number(v,"°C"):"–";
+    const stamps=xs=>xs.map(t=>new Date(t*1000).toLocaleTimeString(LOCALE,{hour:"2-digit",minute:"2-digit"})).join(", ")||"–";
+    const pair=(e,key,u="",n=1)=>number(e.before?.[key],u,n)+" → "+number(e.after?.[key],u,n);
+    const heading=k=>`<h3>${radLabel(k)}</h3>`;
+    let html=l.ts?grid(stat(radLabel("risk"),badge(label("rad_"+l.risk),l.risk==="high"||l.risk==="missing"?"stale":"ok"),""),
+      tile("rad_rh",l.rh,"%",0),tile("rad_coil",l.coil,"°C"),tile("outdoor",l.outdoor,"°C"))+
+      note("rad_risk_note",{time:radTimeText(l.ts),risk:label("rad_"+(l.forecast||"missing"))}):note("rad_stale");
+    if(latest){
+      html+=heading("last")+"<p class='sub'>"+radTimeText(latest.start)+" – "+radTimeText(latest.end)+"</p>"+
+        grid(tile("rad_ice",latest.defrosts,"",0),tile("rad_after",latest.after,"",0),
+          tile("rad_short",latest.short,"",0),tile("rad_other",latest.other,"",0))+
+        note("rad_times",{ice:stamps(latest.ice),short:stamps(latest.stops)})+note("rad_class");
+    }
+    const rooms=d.rooms||[];
+    if(rooms.length){
+      html+=heading("heads")+table(["zone","rad_measured","rad_goal","rad_valve","rad_min","rad_comfort","rad_learn"],
+        rooms.map(r=>[esc(r.name),number(r.temp,"°C"),goal(r.goal,r.mode),number(r.valve,"%",0),number(r.minimum,"°C"),number(r.comfort,"%",0),
+          r.learned?number(r.learned[0],"°C")+" · "+r.learned[1]+"× · "+r.learned[2]+" %":r.minimum==null?"–":radLabel("collect")]))+
+        note("rad_rules");
+    }
+    html+=heading("changes")+note("rad_windows");
+    if(records.length){
+      const rows=records.map(e=>[radTimeText(e.ts),esc(e.name)+(e.overlap?" *":""),goal(e.old,e.beforeMode)+" → "+goal(e.new,e.mode),
+        pair(e,"flow","l/min"),pair(e,"dt","K"),pair(e,"cop","",2),pair(e,"short","",0),pair(e,"defrosts","",0)]);
+      const keys=["rad_time","zone","rad_goal","rad_flow","rad_dt","rad_cop","rad_short","rad_ice"];
+      html+=table(keys,rows.slice(0,5));
+      if(rows.length>5) html+="<details><summary>"+radLabel("more")+"</summary>"+table(keys,rows.slice(5))+"</details>";
+    }else html+=note("waiting");
+    if(ns.length) html+=heading("nights")+table(["rad_end","outdoor","rad_ice","rad_minutes","rad_after","rad_short","rad_other","rad_flow","rad_dt","rad_energy","rad_cop"],
+      ns.map(n=>[esc(n.date),number(n.outdoor,"°C"),n.defrosts,n.minutes,n.after,n.short,n.other,number(n.flow,"l/min"),
+        number(n.dt,"K"),number(n.energy,"kWh",2),number(n.cop,"",2)]));
+    if(d.ts) html+=note("rad_updated",{time:radTimeText(d.ts)});
+    return html;
+  }
+  async function radiators(){
+    radTime=Date.now();
+    const el=$("#radInfo");
+    try{
+      const data=await api("api/radiatory");
+      if(!authed||isUser()) return;
+      if(data.error) throw Error();
+      el.innerHTML=renderRadiators(data);
+    }catch(e){if(!e.auth) el.innerHTML=note("chyba");}
+  }
   function refresh(id){
+    if(id==="analyzy"&&Date.now()-radTime>=120000) radiators();
     if(id==="prehlad"&&Date.now()-lastEnergy>=60000){dates();energy();}
     if(["analyzy","diagnostika"].includes(id)&&Date.now()-lastModel>=300000) model();
   }

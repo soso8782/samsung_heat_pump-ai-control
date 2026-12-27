@@ -10,7 +10,7 @@ Režimy (tabuľka state, kľúč mode):  off = nič nerobí, advise = len radí,
 """
 import datetime, json, re, socket, sqlite3, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 import profil
-import diagnostika, predikcia, sys
+import diagnostika, predikcia, radiatory, sys
 from common import (P, REF_NAME, REF_ROOM, ROOM_NAMES, ROOMS, S, SETTINGS, TARGET_ROOMS, adb, balance, cfg_int, day_bounds, day_summary,
                     dhw_intervals, get_state, get_targets, hour_stats, is_dry, load_cfg, local_midnight, set_state, tcq)
 import abtest, asistent, contacts, dhw, interventions, notify, temps, zdravie, tarifa, utlm
@@ -1117,6 +1117,12 @@ def build_input(cfg, c, now, reasons=None, pre=None):
         "", _p("h_prev_runs", ml), "\n".join(prevl) or _p("ziadne", ml),
         "", _p("h_notes", ml), "\n".join(notel) or _p("ziadne", ml),
     ])
+    try:
+        extra = radiatory.prompt(c, now, ml)
+        if extra:
+            text += "\n\n" + extra
+    except Exception:
+        traceback.print_exc()
     meta = {"cur": cur, "esp_errors": errs, "age": int(now) - last_sample}
     return text, meta
 
@@ -2206,6 +2212,7 @@ def main():
         print("porovnávací test pri štarte:", abtest.startup(load_cfg(), c), flush=True)
     except Exception:
         traceback.print_exc()
+    threading.Thread(target=radiatory.loop, name="radiatory", daemon=True).start()
     threading.Thread(target=watchdog_loop, name="watchdog", daemon=True).start()
     threading.Thread(target=contacts.contacts_loop, name="contacts", daemon=True).start()
     try:   # okamžité kontakty z MQTT: bez MQTT_HOST v config.env sa nič nespustí; chyba nesmie zhodiť agenta

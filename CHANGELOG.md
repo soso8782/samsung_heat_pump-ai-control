@@ -2,6 +2,12 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] – 2026-12-27
+
+- Analýzy zobrazujú hlavice, zmeny nastavení, porovnanie nocí a štarty podľa súvislosti s odmrazovaním.
+- Odhad rizika námrazy teraz a o 15 minút. Nočné odporúčania podľa nameraných teplôt a miním izieb.
+- [Zdroje údajov a metodika](RADIATORY.md). Hlavice sa ovládajú výhradne mimo tejto analýzy.
+
 ## [3.1.0] – 2026-12-26
 
 - [Predikcia vykurovania na 24 hodín](SIMULACIA.md), hodinové učenie, história návrhov a okamžitý náhľad bez zásahu.

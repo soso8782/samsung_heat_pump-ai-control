@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
-import profil, predikcia
+import profil, predikcia, radiatory
 import i18n
 import asistent, diagnostika, utlm
 import aktualizacia, energia, model_domu
@@ -1949,6 +1949,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, energia.report(cfg, days_ago=days))
             if u.path == "/api/meranie":
                 return self.send(200, energia.settings(cfg))
+            if u.path == "/api/radiatory":
+                c = adb(cfg)
+                try:
+                    return self.send(200, radiatory.status(c, int(time.time())))
+                finally:
+                    c.close()
             if u.path == "/api/model-domu":
                 return self.send(200, model_domu.report(cfg))
             if u.path == "/api/update":

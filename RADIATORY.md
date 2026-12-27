@@ -1,0 +1,17 @@
+# Radiátory a nočná prevádzka
+
+Správca nájde panel v záložke **Analýzy**. Zber beží každé dve minúty v samostatnom vlákne agenta. Používa existujúce pripojenie Home Assistant, históriu a čítanie aktuálnych stavov cez šablónu. Neposiela povely hlaviciam ani čerpadlu. Súhrn je súčasťou vstupu existujúceho AI agenta pri jeho bežnom volaní. Režimy a oprávnenia agenta sa nemenia.
+
+## Konfigurácia
+
+V súbore `config.env` nastavte podľa potreby `RADIATOR_WEATHER` (predvolene `weather.domov`) a `RADIATOR_<KĽÚČ_IZBY>`, napríklad `RADIATOR_SPALNA=climate.spalna_radiator`. Predvolený názov je `climate.<kľúč>_radiator`. Okrem izieb profilu sa sleduje aj chodba. Pri `RADIATOR_TRACK=0` sa zber zastaví. Po zmene reštartujte službu kurenie-agent.
+
+Prvý import žiada posledných sedem dní. Lokálna tabuľka rad_history v agent.db uchováva 16 dní, panel posledných 30 zmien zo siedmich dní a najviac 14 nocí. Súhrny sa obnovujú približne každých 15 minút. Údaje z minulosti môžu chýbať podľa dostupnosti histórie HA. Skutočné otvorenie sa zobrazuje iba z percentuálnych atribútov valve_position, valve_opening_degree alebo position_percent. Prietok pochádza výhradne z merania počas vykurovania.
+
+## Výpočty
+
+- Noc trvá od 22.00 do 7.00 miestneho času. Požaduje sa aspoň 90 % minút s frekvenciou kompresora a stavom odmrazovania. Súčet minút používa minútové vzorky, takže sa môže mierne líšiť od hodinových štatistík. COP sa počíta ako pomer súčtov tepla a spotreby za úplné hodiny.
+- Štart vyžaduje prechod z 0 Hz na kladnú hodnotu v susedných minútach. Do šiestich minút od odmrazovania sa počíta samostatne. Pauza 1 až 5 minút sa vyhodnotí len mimo TÚV a odmrazovania. Ide o časovú súvislosť. Príčinu odstávky bez ďalších údajov nepoznáme.
+- Pri zmene o 00.27 sa porovnáva 23.00 až 00.00 s 01.00 až 02.00. Hviezdička označuje súbeh ďalších zmien. Údaje môžu ovplyvniť aj počasie a TÚV.
+- Komfort je podiel platných minút, keď izba dosiahla nastavené minimum. Potrebujeme 90 % pokrytie teploty a aktívnej hlavice. Do porovnania vstupuje len nastavenie stabilné aspoň 80 % z týchto minút. Sledujú sa noci do ±2 °C od priemeru poslednej vyhodnotenej noci. Po pozorovaní dvoch rôznych nastavení sa zobrazí najnižší cieľ aspoň na úrovni minima overený v troch alebo viacerých nociach s komfortom aspoň 90 % v každej. Úspora energie tým nie je preukázaná.
+- Pri zápornom výmenníku je riziko vysoké pod rosným bodom, stredné do 2 °C nad ním. Výhľad na 15 minút predlžuje trend teplôt pri 15 minútach súvislého vykurovania, najviac o 2 °C pri nezmenenej vlhkosti. Ide o orientačný odhad. Odmrazovanie riadi čerpadlo.
