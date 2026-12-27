@@ -575,7 +575,7 @@ def utlm_post(cfg, body, role, lang="sk"):
                 if len(ents) > 5 or any(not utlm.ENT_RE.match(e) for e in ents):
                     return 400, {"error": tr("srv.utlm.zla_entita", lang)}
                 cfg_upd["HA_PRITOMNOST"] = ",".join(ents)
-            if not upd and not cfg_upd and new == utlm.load_cfg(c) and not any(body.get(k) is not None for k in ("delta", "start", "wake", "wake_we", "away_value")):
+            if not upd and not cfg_upd and new == utlm.load_cfg(c) and not any(body.get(k) is not None for k in ("delta", "start", "wake", "wake_we", "away_value", "sleep_auto", "start_we", "bedroom", "kids")):
                 return 400, {"error": tr("srv.app.nic_na_ulozenie", lang)}
             utlm.save_cfg_state(c, new)
             for k, v in upd.items():

@@ -2,6 +2,17 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] – 2026-12-27
+
+- V nastaveniach nočného útlmu môže správca vybrať automatický nočný režim a zvoliť „Riadiť“. Predvoľba nastaví začiatok na 22.00, návrat v pondelok až piatok na 05.30 a cez víkend na 06.00. Rozhoduje deň daného večera a rána. Bez predohrevu.
+- Hlavice spálne a detskej izby v režime vykurovania dostanú cez Home Assistant nižší cieľ, predvolene 22 a 23 °C. Po skončení sa obnovia pôvodné hodnoty, ak ich používateľ nezmenil.
+- Pri vypnutej izbovej regulácii klesne posun vykurovacej vody najviac o 1 °C po hranicu −2 °C. Ak je izba pod profilovým minimom, útlm vody sa odloží alebo ukončí. V režime „Posun krivky“ riadi vodu firmvér podľa zníženého cieľa referenčnej izby.
+- Zmeny nemenia frekvenciu kompresora priamo. Časy sa vyhodnocujú každú minútu podľa miestneho času servera. Pri nedostupnom zariadení môže návrat počkať na obnovenie spojenia.
+
+## [3.2.1] – 2026-12-27
+
+- Časová os a rozdelenie štartov kompresora v analýzach a učení.
+
 ## [3.2.0] – 2026-12-27
 
 - Analýzy zobrazujú hlavice, zmeny nastavení, porovnanie nocí a štarty podľa súvislosti s odmrazovaním.

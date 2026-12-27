@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Nočný útlm s adaptívnym ranným dohrevom a režim „Preč z domu“ (obe funkcie predvolene vypnuté).
 
-Jediný zápis: cieľová izbová teplota cez agent.set_room_target (rozsah, log do actions s dôvodom „utlm“ / „prec“).
+Klasický útlm mení iba izbový cieľ. Presný plán navyše ovláda hlavice a pri vypnutej izbovej regulácii posun vody.
+Izbový cieľ: cieľová izbová teplota cez agent.set_room_target (rozsah, log do actions s dôvodom „utlm“ / „prec“).
 Stav je v agent.db, tabuľka state: utlm_mode / prec_mode (off | advise | control), utlm_cfg (JSON), utlm_away (JSON),
 utlm_run (JSON: pôvodný cieľ „base“, čo sme zapísali „applied“, kľúč fázy), prec_absent_since, utlm_ramp_key.
 tick() volá strážca každú minútu. Nikdy sa nezapisuje počas porovnávacieho testu A/B. Iba štandardná knižnica."""
@@ -12,7 +13,8 @@ from i18n import tr
 from common import ROOM_NAMES, REF_ROOM, S, TARGET_ROOMS, get_state, get_targets, is_dry, set_state, tcq
 
 MODES = ("off", "advise", "control")
-DEFAULTS = {"delta": -1.0, "start": "22:00", "wake": "06:30", "wake_we": "07:30", "away_value": 19.0}
+DEFAULTS = {"delta": -1.0, "start": "22:00", "start_we": "22:00", "wake": "06:30", "wake_we": "07:30", "away_value": 19.0,
+            "sleep_auto": False, "bedroom": 22.0, "kids": 23.0}
 MAX_DEPTH = 2.0                 # najväčší nočný útlm (°C)
 STEP = 0.5
 RATE_FALLBACK = 1.0             # °C/h, keď je zo záznamu menej než MIN_EVENTS udalostí
@@ -84,9 +86,17 @@ def load_cfg(c):
         out["delta"] = max(-MAX_DEPTH, min(0.0, _half(d)))
     except (TypeError, ValueError):
         pass
-    for k in ("start", "wake", "wake_we"):
+    for k in ("start", "start_we", "wake", "wake_we"):
         if _hm(st.get(k)):
             out[k] = "%02d:%02d" % _hm(st[k])
+    out["sleep_auto"] = st.get("sleep_auto") is True or st.get("sleep_auto") == 1 or st.get("sleep_auto") == "1"
+    for k in ("bedroom", "kids"):
+        try:
+            v = float(st.get(k, out[k]))
+            if math.isfinite(v) and 15 <= v <= 30 and abs(v * 2 - round(v * 2)) < 1e-9:
+                out[k] = _half(v)
+        except (TypeError, ValueError):
+            pass
     try:
         out["away_value"] = max(15.0, min(30.0, _half(st.get("away_value", out["away_value"]))))
     except (TypeError, ValueError):
@@ -105,12 +115,25 @@ def validate_cfg(body, cur, lang="sk"):
         if d != d or d > 1e-9 or d < -MAX_DEPTH - 1e-9 or abs(d * 2 - round(d * 2)) > 1e-9:
             return tr("srv.utlm.zly_utlm", lang), None
         new["delta"] = _half(d)
-    for k in ("start", "wake", "wake_we"):
+    if body.get("sleep_auto") is not None:
+        if type(body["sleep_auto"]) is not bool:
+            return tr("srv.utlm.zly_utlm", lang), None
+        new["sleep_auto"] = body["sleep_auto"]
+    for k in ("start", "start_we", "wake", "wake_we"):
         if body.get(k) is not None:
             hm = _hm(body[k])
             if not hm:
                 return tr("srv.utlm.zly_cas", lang), None
             new[k] = "%02d:%02d" % hm
+    for k in ("bedroom", "kids"):
+        if body.get(k) is not None:
+            try:
+                v = float(str(body[k]).replace(",", "."))
+            except ValueError:
+                return tr("srv.utlm.zla_prec", lang), None
+            if not math.isfinite(v) or not 15 <= v <= 30 or abs(v * 2 - round(v * 2)) > 1e-9:
+                return tr("srv.utlm.zla_prec", lang), None
+            new[k] = _half(v)
     if body.get("away_value") is not None:
         try:
             v = float(str(body["away_value"]).replace(",", "."))
@@ -119,7 +142,8 @@ def validate_cfg(body, cur, lang="sk"):
         if v != v or not 15 <= v <= 30 or abs(v * 2 - round(v * 2)) > 1e-9:
             return tr("srv.utlm.zla_prec", lang), None
         new["away_value"] = _half(v)
-    if not (_hm(new["start"]) > _hm(new["wake"]) and _hm(new["start"]) > _hm(new["wake_we"])):
+    if not (_hm(new["start"]) > _hm(new["wake"]) and _hm(new["start"]) > _hm(new["wake_we"]) and
+            _hm(new["start_we"]) > _hm(new["wake"]) and _hm(new["start_we"]) > _hm(new["wake_we"])):
         return tr("srv.utlm.zly_poradie", lang), None
     return None, new
 
@@ -130,6 +154,18 @@ def save_cfg_state(c, new):
 
 def wake_ts(cfg_u, d):
     return _at(d, _hm(cfg_u["wake_we"] if d.weekday() >= 5 else cfg_u["wake"]))
+
+
+def sleep_window(u, now):
+    """Whether local time is between the configured evening start and morning wake."""
+    d = _today(now)
+    start = _at(d, _hm(u.get("start_we" if d.weekday() >= 5 else "start", "22:00")))
+    if now >= start:
+        wd = d + datetime.timedelta(days=1)
+        return now < wake_ts(u, wd)
+    prev = d - datetime.timedelta(days=1)
+    prev_start = _at(prev, _hm(u.get("start_we" if prev.weekday() >= 5 else "start", "22:00")))
+    return now >= prev_start and now < wake_ts(u, d)
 
 
 # ---------- učenie rýchlosti ohrevu ----------
@@ -311,6 +347,23 @@ def plan(cfg, c, now, base=None):
         else:
             out["state"] = "away"
         return out
+    # Sleep-auto uses the configured setpoints directly. The shared night delta is
+    # applied at evening start and restored at wake without learned lead time.
+    if cu.get("sleep_auto") and nm == "control":
+        d = _today(now)
+        if not sleep_window(cu, now):
+            return dict(out, next_change=_at(d, _hm(cu["start_we" if d.weekday() >= 5 else "start"])),
+                        next_state="night", rate=None)
+        if now >= _at(d, _hm(cu["start_we" if d.weekday() >= 5 else "start"])):
+            wd = d + datetime.timedelta(days=1)
+        else:
+            wd = d
+        key = "n:%s" % wd.isoformat()
+        depth = -cu["delta"]
+        out.update(state="night", feature="night", key=key, depth=depth, reduced=False,
+                   wake=wake_ts(cu, wd), ramp_start=None, lead_h=None, rate=None, sleep_auto=True,
+                   next_change=wake_ts(cu, wd), next_state="normal")
+        return out
     if nm == "off" or cu["delta"] >= 0:
         return out
     d0 = _today(now)
@@ -374,6 +427,22 @@ def rooms_guard(cfg, c, now, depth):
 
 
 def tick(cfg, c, now=None):
+    """Web and watchdog can run concurrently in different processes on the server."""
+    if not cfg.get("AGENT_DB"):
+        return _tick(cfg, c, now)
+    try:
+        import fcntl
+    except ImportError:
+        return _tick(cfg, c, now)
+    with open(str(cfg["AGENT_DB"]) + ".utlm.lock", "a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return "prebieha"
+        return _tick(cfg, c, now)
+
+
+def _tick(cfg, c, now=None):
     """Jeden krok (strážca, každú minútu). Vracia krátky popis pre log a testy."""
     now = int(now or time.time())
     lang = i18n.home_lang(cfg)
@@ -385,7 +454,20 @@ def tick(cfg, c, now=None):
     if away and away.get("until") and now >= away["until"] + 60:
         _jset(c, "utlm_away", None)
     nm, am = mode(c), mode(c, "prec_mode")
+    import noc_voda
+    cu = load_cfg(c)
     run = load_run(c)
+    enabled = nm == "control" and cu["sleep_auto"]
+    active = (enabled and sleep_window(cu, now) and not load_away(c)
+              and not is_dry(cfg) and not abtest.active(c)
+              and get_state(c, "mode", "advise") != "off"
+              and get_state(c, "season", "zima") == "zima")
+    _radiatory_tick(cfg, c, now, active)
+    water = noc_voda.tick(cfg, c, now, active)
+    if active and water and not run:
+        return "nočný posun vody"
+    if enabled and not active and not run and not load_away(c):
+        return "mimo nočného režimu"
     if nm == "off" and am == "off" and not run:
         return "vypnuté"
     if abtest.active(c):
@@ -405,9 +487,23 @@ def tick(cfg, c, now=None):
     ctrl = (feat == "night" and nm == "control") or (feat == "away" and am == "control")
     if p["state"] == "normal" and p.get("note") == "reduced0" and nm == "control" and not run:
         _skip(c, cfg, p["key"], tr("srv.utlm.log_bez_utlmu", lang))
+    if p.get("sleep_auto") and (water or not active):
+        return _restore(cfg, c, now, lang, p, run, cur)
     if p["state"] in ("night", "away") and ctrl:
         return _hold(cfg, c, now, lang, p, run, cur)
     return _restore(cfg, c, now, lang, p, run, cur)
+
+
+def _radiatory_tick(cfg, c, now, active):
+    """Keep the radiator controller informed even while inactive so it can restore."""
+    try:
+        import noc_radiatory
+        noc_radiatory.tick(cfg, c, now, bool(active), {k: load_cfg(c)[k] for k in ("bedroom", "kids")})
+    except ImportError:
+        return
+    except Exception:
+        # The independent radiator controller must not interrupt room-target safety.
+        return
 
 
 def _fail(c, now, err):
@@ -472,7 +568,7 @@ def _hold(cfg, c, now, lang, p, run, cur):
     if tgt >= base - 1e-9 or p["depth"] <= 0 and feat == "night":
         return _skip(c, cfg, key, tr("srv.utlm.log_bez_utlmu", hl) if p.get("note") == "reduced0" else tr("srv.utlm.log_uz_nizko", hl))
     if feat == "night":
-        ok, room = rooms_guard(cfg, c, now, depth)
+        ok, room = rooms_guard(cfg, c, now, 0.0 if p.get("sleep_auto") else depth)
         if not ok:
             return _skip(c, cfg, key, tr("srv.utlm.log_izba_skip", hl, room=ROOM_NAMES.get(room, room)))
     err = _write(cfg, c, tgt, reason, lang)
@@ -619,4 +715,11 @@ def status_block(cfg, c, now=None, admin=True):
         out["ha_pritomnost"] = str(cfg.get("HA_PRITOMNOST") or "")
         out["absent_since"] = float(get_state(c, "prec_absent_since", "") or 0) or None
         out["limits"] = {"max_depth": MAX_DEPTH, "away_min": _agent().ROOM_TARGET_MIN}
+        try:
+            import noc_radiatory
+            import noc_voda
+            out["radiators"] = noc_radiatory.status(c)
+            out["water"] = noc_voda.status(c)
+        except ImportError:
+            pass
     return out

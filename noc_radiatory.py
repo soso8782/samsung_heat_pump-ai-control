@@ -1,0 +1,198 @@
+"""Nightly, ownership-aware Home Assistant radiator setpoint controller.
+
+Called by the watchdog once per minute. All state is kept in the agent database so
+restarts do not lose the original setpoints or overwrite a user's later changes.
+"""
+import datetime
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import radiatory
+import ha_auth
+from common import get_state, is_dry, set_state
+
+_STATE_KEY = "noc_radiatory"
+_ENTITIES = {"spalna": ("climate.spalna_radiator", "bedroom"), "detska": ("climate.detska_radiator", "kids")}
+_ENT_RE = re.compile(r"^climate\.[a-z0-9_]+$")
+_TIMEOUT = 3
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _load(c):
+    try:
+        obj = json.loads(get_state(c, _STATE_KEY, "{}") or "{}")
+        return obj if isinstance(obj, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _save(c, obj):
+    set_state(c, _STATE_KEY, json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+
+
+def _entity_map(cfg):
+    """Use radiatory's configured entity mapping, restricted to the two rooms."""
+    found = radiatory.entities(cfg)
+    out = {}
+    for room, (default_entity, _u_key) in _ENTITIES.items():
+        entity = str(cfg.get("RADIATOR_" + room.upper(), default_entity)).strip()
+        if _ENT_RE.fullmatch(entity) and found.get(entity) == room:
+            out[room] = entity
+    return out
+
+
+def _request(cfg, method, path, body=None):
+    url = str(cfg.get("HA_URL") or "").rstrip("/")
+    token = str(cfg.get("HA_TOKEN") or "").strip()
+    if not url or not token:
+        raise OSError("Home Assistant URL/token missing")
+    ha_auth.check(url, token)
+    data = None if body is None else json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url + path, data=data, method=method, headers={
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=_TIMEOUT) as response:
+            raw = response.read(200000)
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            ha_auth.failed(url, token)
+        raise OSError("Home Assistant HTTP %s" % e.code) from e
+    if not raw:
+        return None
+    return json.loads(raw.decode("utf-8"))
+
+
+def _read(cfg, entity):
+    data = _request(cfg, "GET", "/api/states/" + urllib.parse.quote(entity, safe="."))
+    if not isinstance(data, dict) or data.get("state") in ("unknown", "unavailable", None):
+        raise OSError("radiator state unavailable: " + entity)
+    try:
+        current = float(data["attributes"]["temperature"])
+    except (KeyError, TypeError, ValueError):
+        raise OSError("radiator setpoint unavailable: " + entity)
+    if not 5 <= current <= 35:
+        raise OSError("invalid radiator target")
+    mode = str(data.get("state") or "").lower()
+    return current, mode
+
+
+def _write(cfg, entity, target):
+    _request(cfg, "POST", "/api/services/climate/set_temperature", {
+        "entity_id": entity, "temperature": target,
+    })
+
+
+def _target(u, room):
+    try:
+        x = float(u[room])
+    except (TypeError, ValueError, KeyError):
+        return None
+    if x != x or abs(x) == float("inf") or not 5 <= x <= 35:
+        return None
+    return round(x, 1)
+
+
+def _today(now):
+    return datetime.date.fromtimestamp(float(now)).isoformat()
+
+
+def tick(cfg, c, now, active, u):
+    """Apply lower room setpoints while active, restore owned setpoints when inactive.
+
+    Per-room entries keep original, applied, and owned. A changed live setpoint
+    relinquishes ownership immediately, preserving a user's manual edit.
+    """
+    state = _load(c)
+    if not active and not state.get("rooms") and not state.get("active"):
+        return
+    state.setdefault("rooms", {})
+    state["date"] = _today(now)  # day marker also bounds stale status on each daily rollover
+    state["last_tick"] = int(now)
+    state["active"] = bool(active)
+    state["errors"] = {}
+    dry = is_dry(cfg)
+    entities = _entity_map(cfg)
+
+    # No stored snapshot means no reason to contact HA on an inactive minute.
+    if not active and not state["rooms"]:
+        _save(c, state)
+        return
+
+    for room, entity in entities.items():
+        entry = state["rooms"].get(room)
+        if not isinstance(entry, dict):
+            entry = {}
+        if not active and not entry:
+            continue
+        try:
+            current, hvac_mode = _read(cfg, entity)
+            if hvac_mode != "heat" or (entry and entry.get("entity") != entity):
+                if entry:
+                    entry.update(owned=False, manual=True)
+                if not active:
+                    state["rooms"].pop(room, None)
+                continue
+            if entry.get("applied") is not None and abs(current - entry["applied"]) > 0.11:
+                entry.update(owned=False, manual=True)
+            if not active:
+                if entry.get("owned") and entry.get("applied") is not None:
+                    if dry:
+                        continue
+                    original = entry["original"]
+                    if abs(current - original) > 0.11:
+                        _write(cfg, entity, original)
+                        actual, mode = _read(cfg, entity)
+                        if mode != "heat" or abs(actual - original) > 0.11:
+                            raise OSError("radiator restore verification failed")
+                state["rooms"].pop(room, None)
+                continue
+            if not entry:
+                entry = {"original": current, "applied": None, "owned": True, "entity": entity}
+                state["rooms"][room] = entry
+            desired = _target(u or {}, _ENTITIES[room][1])
+            if not entry["owned"] or desired is None:
+                continue
+            desired = min(desired, entry["original"])
+            if abs(current - desired) <= 0.11:
+                if entry["applied"] is None:
+                    entry["owned"] = False
+                continue
+            if dry:
+                entry["dry_run_target"] = desired
+                continue
+            # Persist before the POST. A delayed ACK or process restart must not
+            # lose the original goal before the morning restore.
+            entry["applied"] = desired
+            _save(c, state)
+            _write(cfg, entity, desired)
+            actual, mode = _read(cfg, entity)
+            if mode != "heat" or abs(actual - desired) > 0.11:
+                raise OSError("radiator setpoint verification failed")
+        except Exception as e:
+            state["errors"][room] = str(e)[:240]
+            # Preserve the snapshot so the next minute can retry.
+            if entry:
+                state["rooms"][room] = entry
+    _save(c, state)
+
+
+def status(c):
+    """JSON-serializable status with active, date, last_tick, rooms, and errors."""
+    state = _load(c)
+    return {
+        "active": bool(state.get("active", False)),
+        "date": state.get("date"),
+        "last_tick": state.get("last_tick"),
+        "rooms": state.get("rooms", {}) if isinstance(state.get("rooms"), dict) else {},
+        "errors": state.get("errors", {}) if isinstance(state.get("errors"), dict) else {},
+    }

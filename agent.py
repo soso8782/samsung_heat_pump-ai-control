@@ -8,7 +8,7 @@ detskej izby) robí firmvér ESP - agent do nej nezasahuje.
 
 Režimy (tabuľka state, kľúč mode):  off = nič nerobí, advise = len radí, control = riadi.
 """
-import datetime, json, re, socket, sqlite3, threading, time, traceback, urllib.error, urllib.parse, urllib.request
+import datetime, json, math, re, socket, sqlite3, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 import profil
 import diagnostika, predikcia, radiatory, sys
 from common import (P, REF_NAME, REF_ROOM, ROOM_NAMES, ROOMS, S, SETTINGS, TARGET_ROOMS, adb, balance, cfg_int, day_bounds, day_summary,
@@ -54,6 +54,7 @@ CURVE_ENTITIES = tuple(e for e in (_E_2031, _E_2032) if e)
 _E_MAXP = profil.setting_entity("max_posun", P)
 RAISE_CURVE = CURVE_ENTITIES + ((_E_MAXP,) if _E_MAXP else ())   # zvýšenie týchto entít sa v lete / pri otvorenom okne v zime odmietne
 ROOM_TARGET_ENT = profil.device_entity("ciel_izby", P)   # zapisuje ju len správca cez web (/api/room_target) alebo chat s mantinelmi
+WATER_OFFSET = profil.device_entity("posun", P)
 ROOM_TARGET_MIN, ROOM_TARGET_MAX = profil.room_target_range(P)
 ROOM_TARGET_CHAT_STEP = 1.0            # najväčšia zmena z chatu voči aktuálnej hodnote
 ROOM_TARGET_CHAT_GAP_S = 30 * 60       # najviac jedna zmena z chatu za 30 min
@@ -907,9 +908,10 @@ def esp_get(cfg, domain, name, timeout=6):
         return json.loads(r.read().decode("utf-8"))
 
 
-def esp_set_number(cfg, name, value):
-    """JEDINÉ miesto, odkiaľ sa píše do ESP. Smie meniť len ALLOWED + cieľ TÚV (plánovač); pri DRY_RUN nič neodošle."""
-    if not name or (name not in ALLOWED and name != dhw.ENT_TARGET and name != ROOM_TARGET_ENT):
+def esp_set_number(cfg, name, value, *, night_offset=False):
+    """JEDINÉ miesto, odkiaľ sa píše do ESP. Zápis nočného posunu je dostupný iba jeho vlastnému setteru."""
+    if not name or (name not in ALLOWED and name != dhw.ENT_TARGET and name != ROOM_TARGET_ENT and
+                    not (night_offset and name == WATER_OFFSET)):
         raise ValueError(tr("srv.run.esp_not_allowed", i18n.home_lang(cfg), name=name))
     if is_dry(cfg):
         print("[DRY_RUN] zápis do ESP preskočený: %s = %s" % (name, value), flush=True)
@@ -918,6 +920,27 @@ def esp_set_number(cfg, name, value):
     req = urllib.request.Request(url, data=b"", method="POST")
     with urllib.request.urlopen(req, timeout=8) as r:
         return r.status
+
+
+def set_night_offset(cfg, value):
+    """Set and confirm the owned night offset, without granting it to generic actions."""
+    if isinstance(value, bool):
+        raise ValueError("Neplatný nočný posun")
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("Neplatný nočný posun")
+    if not math.isfinite(v) or not -2 <= v <= 2 or abs(v * 2 - round(v * 2)) > 1e-9:
+        raise ValueError("Neplatný nočný posun")
+    if not WATER_OFFSET:
+        raise RuntimeError("Chýba entita nočného posunu")
+    esp_set_number(cfg, WATER_OFFSET, "%g" % v, night_offset=True)
+    if not is_dry(cfg):
+        ok, back, read_error = readback_number(cfg, WATER_OFFSET, v)
+        if not ok:
+            detail = " (%s)" % read_error if read_error else " (%s)" % back
+            raise RuntimeError("Nočný posun nebol potvrdený" + detail)
+    return None
 
 
 SELECT_ENT = "Režim izbovej regulácie"
