@@ -1962,9 +1962,9 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/diagnostika":
                 return self.send(200, diagnostika.read(cfg))
             if u.path == "/api/analyzy/casova-os":   # iba správca, denná časová os
-                day = p.get("day", [None])[0]
+                timeline_day = p.get("day", [None])[0]
                 try:
-                    return self.send(200, casova_os.read(cfg, day))
+                    return self.send(200, casova_os.read(cfg, timeline_day))
                 except (ValueError, OverflowError):
                     return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
             if u.path == "/api/utlm":
