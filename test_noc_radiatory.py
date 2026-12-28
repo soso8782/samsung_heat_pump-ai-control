@@ -75,6 +75,19 @@ class RadiatorTests(unittest.TestCase):
             self.assertTrue(nr._confirmed(self.cfg, "climate.example", 22))
             self.assertEqual(read.call_count, 2)
 
+    def test_delayed_night_readback_survives_morning_outage(self):
+        targets = {"bedroom": 18, "kids": 19}
+        with mock.patch.object(nr, "_confirmed", return_value=False):
+            nr.tick(self.cfg, self.db, 1800000000, True, targets)
+        with mock.patch.object(nr, "_read", side_effect=OSError("network down")):
+            nr.tick(self.cfg, self.db, 1800000060, False, targets)
+        self.assertTrue(nr.status(self.db)["rooms"]["spalna"]["restoring"])
+        self.live["climate.detska_radiator"] = 20.5
+        nr.tick(self.cfg, self.db, 1800000120, False, targets)
+        self.assertEqual(self.live["climate.spalna_radiator"], 21)
+        self.assertEqual(self.live["climate.detska_radiator"], 20.5)
+        self.assertEqual(nr.status(self.db)["rooms"], {})
+
     def test_dry_run_never_writes(self):
         self.cfg["DRY_RUN"] = "1"
         nr.tick(self.cfg, self.db, 1800000000, True, {"bedroom": 18.0, "kids": 19.0})

@@ -3315,12 +3315,15 @@ function renderUtlm(s) {
   if (radiators && radiators.rooms) {
     for (const [key, label] of [["spalna", "nastavenia.utlm_room_bed"], ["detska", "nastavenia.utlm_room_kids"]]) {
       const room = radiators.rooms[key];
-      if (!room) continue;
+      const measured = u.room_temperatures?.[key];
+      if (!room && measured == null) continue;
       const parts = [tr(label)];
-      if (room.original != null && Number.isFinite(Number(room.original))) parts.push(tr("nastavenia.utlm_rad_original", {v: f(room.original, 1)}));
-      if (room.applied != null && Number.isFinite(Number(room.applied))) parts.push(tr("nastavenia.utlm_rad_applied", {v: f(room.applied, 1)}));
-      if (room.manual) parts.push(tr("nastavenia.utlm_rad_manual"));
-      else if (room.owned) parts.push(tr("nastavenia.utlm_rad_owned"));
+      if (measured != null) parts.push(tr("nastavenia.utlm_rad_measured", {v: f(measured, 1)}));
+      if (room?.original != null && Number.isFinite(Number(room.original))) parts.push(tr("nastavenia.utlm_rad_original", {v: f(room.original, 1)}));
+      if (room?.applied != null && Number.isFinite(Number(room.applied))) parts.push(tr("nastavenia.utlm_rad_applied", {v: f(room.applied, 1)}));
+      if (room?.restoring) parts.push(tr("nastavenia.utlm_rad_restoring"));
+      if (room?.manual) parts.push(tr("nastavenia.utlm_rad_manual"));
+      else if (room?.owned) parts.push(tr("nastavenia.utlm_rad_owned"));
       lines.push(parts.join(" · "));
     }
     if (radiators.errors && typeof radiators.errors === "object") {

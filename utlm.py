@@ -721,6 +721,7 @@ def status_block(cfg, c, now=None, admin=True):
             import noc_radiatory
             import noc_voda
             out["radiators"] = noc_radiatory.status(c)
+            out["room_temperatures"] = {k: v for k, v in room_temps(cfg, now).items() if k in ("spalna", "detska")}
             out["water"] = noc_voda.status(c)
         except ImportError:
             pass

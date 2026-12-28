@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Read-only observational comparison of AI advise/control periods.
+
+Uses hourly telemetry and the mode recorded in agent.runs. It never writes to
+SQLite. Daily summaries are emitted only when each eligible hour has a recent
+mode observation and all observed modes agree. Results are descriptive, not a
+causal estimate of AI savings or comfort effects.
+"""
+import argparse
+import json
+import math
+import os
+import sqlite3
+import statistics
+import time
+from collections import defaultdict
+
+
+def ro(path):
+    uri = "file:%s?mode=ro" % os.path.abspath(path).replace("?", "%3f")
+    return sqlite3.connect(uri, uri=True, timeout=5)
+
+
+def columns(con, table):
+    return {r[1] for r in con.execute("PRAGMA table_info(%s)" % table)}
+
+
+def finite(v):
+    try:
+        v = float(v)
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def load_modes(path, max_age):
+    con = ro(path)
+    try:
+        have = columns(con, "runs")
+        if not {"ts", "mode"}.issubset(have):
+            raise RuntimeError("agent DB is missing runs.ts or runs.mode")
+        rows = con.execute("SELECT ts, mode FROM runs WHERE mode IN ('off','advise','control') ORDER BY ts").fetchall()
+        return [(int(ts), mode) for ts, mode in rows if finite(ts) is not None]
+    finally:
+        con.close()
+
+
+def mode_at(ts, observations, max_age):
+    lo, hi = 0, len(observations)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if observations[mid][0] <= ts:
+            lo = mid + 1
+        else:
+            hi = mid
+    if lo == 0:
+        return None
+    observed_ts, mode = observations[lo - 1]
+    return mode if ts - observed_ts <= max_age else None
+
+
+def load_hourly(path, room):
+    con = ro(path)
+    try:
+        have = columns(con, "hourly")
+        if not {"ts", "vonku"}.issubset(have):
+            raise RuntimeError("stats DB hourly table must have ts and vonku")
+        if room and room not in have:
+            raise RuntimeError("room column %r is not in hourly table" % room)
+        # Prefer calibrated compressor energy, falling back to estimated energy.
+        energy = "kwh_cal" if "kwh_cal" in have else "kwh" if "kwh" in have else None
+        fields = ["ts", "vonku", "n"]
+        fields += [c for c in (room, "ciel", "tuv_min", "tuv", "tuv_ciel", "starty", "kurenie_min", "beh_min") if c and c in have and c not in fields]
+        if energy:
+            fields.append(energy)
+        rows = con.execute("SELECT %s FROM hourly ORDER BY ts" % ",".join('"%s"' % c for c in fields)).fetchall()
+        return fields, [dict(zip(fields, r)) for r in rows], energy
+    finally:
+        con.close()
+
+
+def summarize_day(day, hours, room, energy, min_hours):
+    # Days with enough telemetry and mode attribution are eligible.
+    coverage = len(hours)
+    if coverage < min_hours:
+        return None
+    modes = {h["mode"] for h in hours}
+    if len(modes) != 1:
+        return None
+    mode = next(iter(modes))
+    e = [finite(h.get(energy)) for h in hours] if energy else []
+    e = [x for x in e if x is not None]
+    outdoor = [finite(h.get("vonku")) for h in hours]
+    outdoor = [x for x in outdoor if x is not None]
+    comfort = []
+    errors = []
+    for h in hours:
+        actual, target = finite(h.get(room)), finite(h.get("ciel"))
+        if actual is not None and target is not None:
+            errors.append(actual - target)
+            comfort.append(actual < target - 0.5)
+    return {"date": day, "mode": mode, "hours": coverage,
+            "energy_kwh": sum(e) if len(e) == coverage else None,
+            "energy_hours": len(e),
+            "outdoor_c": statistics.mean(outdoor) if outdoor else None,
+            "room_target_delta_c": statistics.mean(errors) if errors else None,
+            "hours_below_target_minus_0_5c_pct": 100 * sum(comfort) / len(comfort) if comfort else None,
+            "comfort_hours": len(comfort),
+            "dhw_minutes": sum(finite(h.get("tuv_min")) or 0 for h in hours),
+            "compressor_starts": sum(finite(h.get("starty")) or 0 for h in hours),
+            "heating_minutes": sum(finite(h.get("kurenie_min", h.get("beh_min"))) or 0 for h in hours)}
+
+
+def aggregate(days):
+    out = {"days": len(days)}
+    for key in ("energy_kwh", "outdoor_c", "room_target_delta_c", "hours_below_target_minus_0_5c_pct", "dhw_minutes", "compressor_starts", "heating_minutes"):
+        vals = [d[key] for d in days if d.get(key) is not None]
+        out[key + "_mean"] = round(statistics.mean(vals), 3) if vals else None
+        out[key + "_median"] = round(statistics.median(vals), 3) if vals else None
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--stats-db", default=os.path.join(os.path.dirname(__file__), "stats.db"))
+    ap.add_argument("--agent-db", default=os.path.join(os.path.dirname(__file__), "agent.db"))
+    ap.add_argument("--room", required=True, help="reference-room column in stats.db hourly, for example detska")
+    ap.add_argument("--mode-max-age-hours", type=float, default=2.0,
+                    help="maximum age of a logged mode observation used to label an hour (default 2)")
+    ap.add_argument("--min-day-hours", type=int, default=24)
+    args = ap.parse_args()
+    if args.mode_max_age_hours <= 0 or args.min_day_hours < 1:
+        ap.error("mode max age and min-day-hours must be positive")
+    fields, hourly, energy = load_hourly(args.stats_db, args.room)
+    room = args.room
+    if "ciel" not in fields:
+        raise SystemExit("Hourly table has no ciel target, so room comfort cannot be evaluated")
+    observations = load_modes(args.agent_db, args.mode_max_age_hours * 3600)
+    by_day = defaultdict(list)
+    hours_with_mode = 0
+    for h in hourly:
+        ts = finite(h.get("ts"))
+        if ts is None:
+            continue
+        # stats hourly timestamps are hour starts. Attribute at the midpoint to
+        # avoid assigning an hour based on a mode observation at its endpoint.
+        mode = mode_at(int(ts + 1800), observations, args.mode_max_age_hours * 3600)
+        if mode is None or finite(h.get("n")) is None or h["n"] < 45:
+            continue
+        h["mode"] = mode
+        by_day[time.strftime("%Y-%m-%d", time.localtime(int(ts)))].append(h)
+        hours_with_mode += 1
+    daily_all = []
+    mixed_or_short = 0
+    for day, rows in sorted(by_day.items()):
+        if len(rows) < args.min_day_hours or len({r["mode"] for r in rows}) != 1:
+            mixed_or_short += 1
+            continue
+        result = summarize_day(day, rows, room, energy, args.min_day_hours)
+        if result:
+            daily_all.append(result)
+    groups = {m: [d for d in daily_all if d["mode"] == m] for m in ("advise", "control")}
+    output = {
+        "label": "observational, non-causal comparison",
+        "source": {"stats_db": os.path.abspath(args.stats_db), "agent_db": os.path.abspath(args.agent_db),
+                   "hourly_rows": len(hourly), "logged_mode_observations": len(observations),
+                   "hours_with_recent_mode": hours_with_mode, "excluded_mixed_or_short_days": mixed_or_short},
+        "definitions": {"mode_assignment": "latest logged agent.runs mode at or before each hourly midpoint, with configurable maximum age",
+                        "eligible_day": "at least min-day-hours attributed hourly rows, with one consistent mode all day",
+                        "energy_column": energy, "comfort_room_column": room,
+                        "comfort_metric": "mean room minus target and percent of observed room-hours below target by >0.5 C",
+                        "dhw": "tuv_min is shown separately because hot-water heating affects energy and compressor starts"},
+        "groups": {m: aggregate(ds) for m, ds in groups.items()},
+        "daily": daily_all,
+        "warning": "Mode exposure is inferred from run logs, which may be sparse. Weather, occupancy, tariffs, setpoints, and other interventions can confound differences. Do not interpret group differences as AI-caused savings or comfort changes."}
+    print(json.dumps(output, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -143,12 +143,20 @@ def tick(cfg, c, now, active, u):
                 if not active:
                     state["rooms"].pop(room, None)
                 continue
+            pending = entry.pop("pending", None)
+            if pending:
+                if abs(current - pending["target"]) <= 0.11:
+                    entry["applied"] = pending["target"]
+                elif abs(current - pending["previous"]) > 0.11:
+                    entry.update(owned=False, manual=True)
             if entry.get("applied") is not None and abs(current - entry["applied"]) > 0.11:
                 entry.update(owned=False, manual=True)
             if not active:
                 if entry.get("owned") and entry.get("applied") is not None:
                     if dry:
                         continue
+                    entry["restoring"] = True
+                    _save(c, state)
                     original = entry["original"]
                     if abs(current - original) > 0.11:
                         _write(cfg, entity, original)
@@ -172,15 +180,19 @@ def tick(cfg, c, now, active, u):
                 continue
             # Persist before the POST. A delayed ACK or process restart must not
             # lose the original goal before the morning restore.
-            entry["applied"] = desired
+            entry["pending"] = {"previous": current, "target": desired}
             _save(c, state)
             _write(cfg, entity, desired)
             if not _confirmed(cfg, entity, desired):
                 raise OSError("radiator setpoint verification failed")
+            entry["applied"] = desired
+            entry.pop("pending", None)
         except Exception as e:
             state["errors"][room] = str(e)[:240]
             # Preserve the snapshot so the next minute can retry.
             if entry:
+                if not active and entry.get("owned") and (entry.get("applied") is not None or entry.get("pending")):
+                    entry["restoring"] = True
                 state["rooms"][room] = entry
     _save(c, state)
 
