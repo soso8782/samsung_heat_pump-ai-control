@@ -1697,6 +1697,8 @@
  "srv.contacts.od_1_240": "{what} must be from 1 to 240 minutes.",
  "srv.contacts.okno_otvorene": "Open window: {g} – {lab} for {n} min.{t}",
  "srv.contacts.okno_otvorene_t": "Heat Pump AI: open window",
+ "srv.contacts.okno_overit": "The sensor reports an open window or door: {g} – {lab} for {n} min.{t} Is it actually open? If it is closed, check the magnet alignment, battery and sensor state in Home Assistant.",
+ "srv.contacts.okno_overit_t": "Heating: check the window",
  "srv.contacts.okno_stale_t": "Heat Pump AI: window still open",
  "srv.contacts.okno_zatvorene": "Closed: {lab} after {n} min.",
  "srv.contacts.okno_zatvorene_t": "Heat Pump AI: window closed",

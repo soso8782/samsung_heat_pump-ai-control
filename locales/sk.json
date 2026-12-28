@@ -1697,6 +1697,8 @@
  "srv.contacts.od_1_240": "{what} musí byť od 1 do 240 minút.",
  "srv.contacts.okno_otvorene": "Otvorené okno: {g} – {lab} už {n} min.{t}",
  "srv.contacts.okno_otvorene_t": "Heat Pump AI: otvorené okno",
+ "srv.contacts.okno_overit": "Snímač hlási otvorené okno alebo dvere: {g} – {lab} už {n} min.{t} Je naozaj otvorené? Ak je zatvorené, skontroluj polohu magnetu, batériu a stav snímača v Home Assistante.",
+ "srv.contacts.okno_overit_t": "Kúrenie: over stav okna",
  "srv.contacts.okno_stale_t": "Heat Pump AI: okno stále otvorené",
  "srv.contacts.okno_zatvorene": "Zatvorené: {lab} po {n} min.",
  "srv.contacts.okno_zatvorene_t": "Heat Pump AI: okno zatvorené",

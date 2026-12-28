@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.3.10] – 2026-12-28
+
+- Po dlhom otvorení okna alebo dverí v zimnom režime požiada o overenie okna a snímača.
+
 ## [4.3.9] – 2026-12-28
 
 - Zobrazuje priradené senzory podľa izieb a umožňuje priamo pridať alebo vymeniť teplomer, hlavicu či okenný kontakt.

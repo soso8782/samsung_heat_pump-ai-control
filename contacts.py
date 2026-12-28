@@ -17,6 +17,7 @@ DEVICE_CLASSES = ("door", "window", "opening", "garage_door")
 POLL_S = 20
 FAILS_ALERT = 3                  # poplach „ha“ po toľkých neúspechoch po sebe
 RETRY_FAILED_S = 300             # neodoslané (zlyhané) upozornenie na otvorenie skúsiť znova po 5 min
+VERIFY_OPEN_MIN = 60
 SEASONS = ("zima", "leto")
 
 # Šablóna Jinja pre POST {HA_URL}/api/template. Vráti JSON zoznam všetkých binary_sensor s device_class door/window/opening/garage_door.
@@ -800,11 +801,11 @@ def check_notifications(cfg, c, now=None):
     temp = _outside_temp(cfg)
     hl = i18n.home_lang(cfg)
     ttxt = (" " + tr("srv.contacts.vonku_je", hl, v=i18n.dec(sk(temp), hl))) if temp is not None else ""
-    rows = {r[0]: r for r in c.execute("SELECT entity_id, alias, ha_name, group_id, state, since, enabled FROM contacts")}
+    rows = {r[0]: r for r in c.execute("SELECT entity_id, alias, ha_name, group_id, state, since, enabled, last_seen FROM contacts")}
     gname = {g["id"]: g["name"] for g in groups(c)}
     oid = other_id(c)
     # 1) otvorené senzory
-    for eid, (_e, alias, hn, gid, st, since, en) in rows.items():
+    for eid, (_e, alias, hn, gid, st, since, en, seen) in rows.items():
         if not en or st != "on" or not since:
             continue
         lab = (alias or "").strip() or hn or eid
@@ -815,11 +816,24 @@ def check_notifications(cfg, c, now=None):
         same = bool(m) and m.get("since") == since
         if mins < thr:
             continue
+        # Request one physical check per opening, using a recent HA observation.
+        if (mins >= VERIFY_OPEN_MIN and seen is not None and 0 <= now - seen <= 3 * POLL_S
+                and (not same or (not m.get("check_sent") and now - m.get("check_attempt", 0) >= RETRY_FAILED_S))):
+            m = m if same else {"since": since, "sent": now, "ok": False, "n": 0}
+            ok = _send(cfg, tr("srv.contacts.okno_overit_t", hl),
+                       tr("srv.contacts.okno_overit", hl, g=gn, lab=lab, n=mins, t=ttxt))
+            m["check_attempt"] = now
+            m["check_sent"] = ok
+            if ok:
+                m["sent"], m["ok"], m["n"] = now, True, m.get("n", 0) + 1
+            mem[eid] = m
+            changed, sent = True, sent + 1
+            continue
         if not same or (not m.get("ok") and now - m.get("sent", 0) >= RETRY_FAILED_S):
             if not same and m:
                 m = None
             ok = _send(cfg, tr("srv.contacts.okno_otvorene_t", hl), tr("srv.contacts.okno_otvorene", hl, g=gn, lab=lab, n=mins, t=ttxt))
-            mem[eid] = {"since": since, "sent": now, "ok": ok, "n": (m.get("n", 0) if m else 0) + 1}
+            mem[eid] = dict(m or {}, since=since, sent=now, ok=ok, n=(m.get("n", 0) if m else 0) + 1)
             changed, sent = True, sent + 1
         elif m.get("ok") and rep > 0 and now - m.get("sent", 0) >= rep * 60:
             ok = _send(cfg, tr("srv.contacts.okno_stale_t", hl), tr("srv.contacts.okno_otvorene", hl, g=gn, lab=lab, n=mins, t=ttxt))

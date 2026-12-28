@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.10] – 2026-12-28
+
+- Ask for a physical check after a window or door sensor reports a long opening during the heating season.
+
 ## [4.3.9] – 2026-12-28
 
 - List assigned sensors by room, with inline options to add or replace a thermometer, valve or window contact.
