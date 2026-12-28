@@ -1,4 +1,4 @@
-import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.9.1";
+import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.10.0";
 
 const domain = "samsung_heat_pump_ai_control";
 

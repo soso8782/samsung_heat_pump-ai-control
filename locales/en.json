@@ -2112,6 +2112,7 @@
  "srv.run.web_change": "Change via the web: {who}",
  "srv.run.write_err": "write error: {e}",
  "srv.run.written": "written and verified",
+ "srv.sensor_setup.changed": "The assignment changed. Refresh the list and choose the device again.",
  "srv.sensor_setup.duplicate": "This valve is already assigned to another room.",
  "srv.sensor_setup.invalid": "Select a valid room and a device of the matching type.",
  "srv.sensor_setup.night": "Change the valve assignment after night setback ends and its target is restored.",

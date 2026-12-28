@@ -67,6 +67,29 @@ class SensorSetupTests(unittest.TestCase):
         self.assertEqual(group["sensors"][0]["entity_id"], contact["id"])
         self.assertTrue(group["sensors"][0]["enabled"])
 
+    def test_replace_window_turns_off_previous_contact(self):
+        old = {"id": "binary_sensor.old", "name": "Old", "dc": "window", "state": "off"}
+        new = {"id": "binary_sensor.new", "name": "New", "dc": "window", "state": "on"}
+        with patch.object(contacts, "fetch", return_value=[old, new]):
+            self.assertEqual(self.assign("spalna", "window", old["id"])[0], 200)
+            body = {"room": "spalna", "kind": "window", "entity": new["id"], "previous": old["id"]}
+            self.assertEqual(sensor_setup.assign(self.cfg, body, "en")[0], 200)
+            self.assertEqual(sensor_setup.assign(self.cfg, body, "en")[0], 409)
+        data = sensor_setup.assignments(self.cfg)
+        self.assertEqual(data["window_states"][new["id"]], "on")
+        room = next(r for r in data["rooms"] if r["key"] == "spalna")
+        self.assertEqual(room["windows"], [new["id"]])
+
+    def test_replace_thermometer_keeps_other_assignments(self):
+        profile = profil.load()
+        room = next(r for r in profile["izby"] if r["kluc"] == "spalna")
+        room["ha"] = ["sensor.primary", "sensor.backup", "sensor.extra"]
+        self.assertEqual(profil.save(profile), [])
+        body = {"room": "spalna", "kind": "temperature", "entity": "sensor.room", "previous": "sensor.backup"}
+        self.assertEqual(sensor_setup.assign(self.cfg, body, "en")[0], 200)
+        room = next(r for r in profil.load()["izby"] if r["kluc"] == "spalna")
+        self.assertEqual(room["ha"], ["sensor.primary", "sensor.room", "sensor.extra"])
+
     def test_radiator_remap_waits_for_restore(self):
         with closing(common.adb(self.cfg)) as db:
             noc_radiatory._save(db, {"active": False, "rooms": {"spalna": {"restoring": True}}})

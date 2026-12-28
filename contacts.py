@@ -499,7 +499,7 @@ def tree(c, now=None):
     return [byg[g["id"]] for g in gs], ungrouped
 
 
-def update_contact(c, entity_id, alias=_UNSET, group_id=_UNSET, enabled=_UNSET, note=_UNSET, lang="sk"):
+def update_contact(c, entity_id, alias=_UNSET, group_id=_UNSET, enabled=_UNSET, note=_UNSET, lang="sk", *, commit=True):
     """Úprava senzora. Neplatný vstup = ValueError so slovenským textom."""
     ensure(c)
     if not c.execute("SELECT 1 FROM contacts WHERE entity_id=?", (entity_id,)).fetchone():
@@ -534,7 +534,8 @@ def update_contact(c, entity_id, alias=_UNSET, group_id=_UNSET, enabled=_UNSET, 
     if not sets:
         raise ValueError(tr("srv.contacts.nic_na_ulozenie", lang))
     c.execute("UPDATE contacts SET %s WHERE entity_id=?" % ", ".join(sets), (*args, entity_id))
-    c.commit()
+    if commit:
+        c.commit()
 
 
 def save_settings(c, body, lang="sk"):

@@ -2112,6 +2112,7 @@
  "srv.run.web_change": "Zmena cez web: {who}",
  "srv.run.write_err": "chyba zápisu: {e}",
  "srv.run.written": "zapísané a overené",
+ "srv.sensor_setup.changed": "Priradenie sa medzitým zmenilo. Obnov zoznam a vyber zariadenie znova.",
  "srv.sensor_setup.duplicate": "Táto hlavica už patrí inej izbe.",
  "srv.sensor_setup.invalid": "Vyber platnú izbu a zariadenie správneho typu.",
  "srv.sensor_setup.night": "Priradenie hlavice zmeň po skončení nočného útlmu a obnovení cieľa.",

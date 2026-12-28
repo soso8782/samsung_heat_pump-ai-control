@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.9] – 2026-12-28
+
+- List assigned sensors by room, with inline options to add or replace a thermometer, valve or window contact.
+
 ## [4.3.8] – 2026-12-28
 
 - Refresh saved device assignments automatically in the web app and Home Assistant sidebar.

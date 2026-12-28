@@ -62,20 +62,28 @@ def assignments(cfg):
     with closing(adb(cfg)) as db:
         groups, _ = contacts.tree(db)
     windows = {}
+    window_states = {}
     for group in groups:
         if group["room"]:
-            windows.setdefault(group["room"], []).extend(row["entity_id"] for row in group["sensors"] if row["enabled"])
+            for row in group["sensors"]:
+                if row["enabled"]:
+                    windows.setdefault(group["room"], []).append(row["entity_id"])
+                    window_states[row["entity_id"]] = row["state"]
     rooms = [dict(key=r["kluc"], name=r["nazov"], reference=r["referencna"],
                   temperature=r.get("ha", []), active=bool(r.get("ha_live")),
-                  radiator=rad.get(r["kluc"], ""), windows=windows.get(r["kluc"], []))
+                  radiator=rad.get(r["kluc"], ""), radiator_configured=bool(cfg.get("RADIATOR_" + r["kluc"].upper())),
+                  windows=windows.get(r["kluc"], []))
              for r in profile["izby"]]
-    return {"rooms": rooms, "restart_required": profil.esp_s(profile) != S}
+    return {"rooms": rooms, "window_states": window_states, "can_replace": True, "restart_required": profil.esp_s(profile) != S}
 
 
 def assign(cfg, body, lang):
     key, kind, entity = (body.get(k) for k in ("room", "kind", "entity"))
+    previous = body.get("previous")
     if (not isinstance(key, str) or not isinstance(kind, str) or kind not in ENTITY
             or not isinstance(entity, str) or not ENTITY[kind].fullmatch(entity)):
+        return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
+    if previous is not None and (not isinstance(previous, str) or not ENTITY[kind].fullmatch(previous)):
         return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
     try:
         # A newly paired window may be visible before the contact poller sees it.
@@ -94,7 +102,13 @@ def assign(cfg, body, lang):
         if room is None:
             return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
         if kind == "temperature":
-            room["ha"] = ([entity] + [e for e in room.get("ha", []) if e != entity])[:5]
+            assigned = room.get("ha", [])
+            if previous is not None and previous not in assigned:
+                return 409, {"error": tr("srv.sensor_setup.changed", lang)}
+            if previous is not None:
+                room["ha"] = list(dict.fromkeys(entity if eid == previous else eid for eid in assigned))
+            else:
+                room["ha"] = ([entity] + [eid for eid in assigned if eid != entity])[:5]
             # Reference-room control requires the existing explicit live-feed opt-in.
             if not room["referencna"]:
                 room["ha_live"] = True
@@ -106,6 +120,8 @@ def assign(cfg, body, lang):
             live_cfg = load_cfg()
             mapping = radiatory.entities(live_cfg)
             existing = next((eid for eid, r in mapping.items() if r == key), None)
+            if previous is not None and existing != previous:
+                return 409, {"error": tr("srv.sensor_setup.changed", lang)}
             if mapping.get(entity) not in (None, key):
                 return 400, {"error": tr("srv.sensor_setup.duplicate", lang)}
             with closing(adb(cfg)) as db:
@@ -130,6 +146,15 @@ def assign(cfg, body, lang):
                         name = room["nazov"][:40-len(suffix)] + suffix
                         number += 1
                     gid = contacts.group_save(db, name, key, lang=lang)
-                contacts.update_contact(db, entity, group_id=gid, enabled=True, lang=lang)
+                db.execute("BEGIN IMMEDIATE")
+                if previous is not None and not db.execute(
+                    "SELECT 1 FROM contacts JOIN contact_groups ON contact_groups.id=contacts.group_id "
+                    "WHERE entity_id=? AND contact_groups.room=? AND enabled=1", (previous, key)
+                ).fetchone():
+                    return 409, {"error": tr("srv.sensor_setup.changed", lang)}
+                contacts.update_contact(db, entity, group_id=gid, enabled=True, lang=lang, commit=False)
+                if previous is not None and previous != entity:
+                    contacts.update_contact(db, previous, enabled=False, lang=lang, commit=False)
+                db.commit()
     return 200, {"ok": True, "restart_required": profil.esp_s(profile) != S,
                  "reference": kind == "temperature" and room["referencna"] and not room.get("ha_live")}
