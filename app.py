@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
-import profil, predikcia, radiatory, casova_os
+import profil, predikcia, radiatory, casova_os, sensor_setup
 import i18n
 import asistent, diagnostika, utlm
 import aktualizacia, energia, model_domu
@@ -1423,6 +1423,7 @@ COOKIE_ATTRS = "HttpOnly; SameSite=Strict; Path=/; Max-Age=%d"
 
 # len vymenované súbory, bez prihlásenia; názov sa nikdy neberie z požiadavky (žiadny path traversal)
 STATS_STATIC = {
+    "/assets/sensor-setup.js": ("custom_components/samsung_heat_pump_ai_control/sensor-setup.js", "application/javascript; charset=utf-8"),
     "/assets/insights.js": ("insights.js", "application/javascript; charset=utf-8"),
     "/assets/insights.css": ("insights.css", "text/css; charset=utf-8"),
     "/assets/stats_ui.js": ("stats_ui.js", "application/javascript; charset=utf-8"),
@@ -1926,6 +1927,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(405, {"error": "method not allowed"}, headers=[("Allow", "POST")])
             if not u.path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
+            if u.path == sensor_setup.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                return self.send(*sensor_setup.overview(cfg, lang))
             if u.path == "/api/ha/v1/history":
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -2040,6 +2045,8 @@ class H(BaseHTTPRequestHandler):
             if u.path in ("/api/home/sensors", "/api/home/report"):
                 import home_analysis
                 return self.send(200, home_analysis.sensors(cfg) if u.path.endswith("/sensors") else home_analysis.report(cfg))
+            if u.path == "/api/sensor_setup":
+                return self.send(*sensor_setup.overview(cfg, lang))
             if u.path == "/api/profil":
                 return self.send(200, profil_get(lang))
             if u.path == "/api/profil/esp_entity":
@@ -2212,6 +2219,14 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
             if not isinstance(body, dict):
                 return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+            if u.path == sensor_setup.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                if body.get("restart") is True:
+                    if profil.esp_s() == sensor_setup.S:
+                        return self.send(200, {"ok": True, "already_applied": True})
+                    return self.send(200, restart_services(cfg, lang))
+                return self.send(*sensor_setup.assign(cfg, body, lang))
             if u.path in ha_api.ACTIONS:   # integrácia Home Assistant: vlastný kľúč namiesto cookie / X-Kurenie
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -2246,6 +2261,8 @@ class H(BaseHTTPRequestHandler):
             role, email = ident
             if role != "admin" and u.path not in USER_POST:   # centrálna kontrola oprávnení pre rolu `user`
                 return self.send(403, {"error": tr("srv.app.no_perm", lang)})
+            if u.path == "/api/sensor_setup":
+                return self.send(*sensor_setup.assign(cfg, body, lang))
             if u.path in ("/api/mcp_key", "/api/mcp_key_revoke"):   # kľúč MCP servera (len správca)
                 c = adb(cfg)
                 try:

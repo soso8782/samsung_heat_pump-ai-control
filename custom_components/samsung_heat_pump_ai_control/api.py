@@ -67,6 +67,12 @@ class KurenieClient:
         data = await self._request("GET", f"/api/ha/v1/history?hours={hours}")
         return data if isinstance(data, list) else []
 
+    async def async_sensor_setup(self, values: dict) -> dict:
+        if values:
+            return await self.async_post("/api/ha/v1/sensor_setup", values)
+        data = await self._request("GET", "/api/ha/v1/sensor_setup")
+        return data if isinstance(data, dict) else {}
+
     async def async_post(self, path: str, body: dict) -> dict[str, Any]:
         data = await self._request("POST", path, body)
         return data if isinstance(data, dict) else {}

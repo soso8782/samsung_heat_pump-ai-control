@@ -50,6 +50,14 @@ class RadiatorTests(unittest.TestCase):
         self.assertEqual(state["restore_audit"][0]["confirmation"], "readback_observed")
         self.assertTrue(state["restore_audit"][0]["write_acknowledged"])
 
+    def test_restore_keeps_the_original_entity_if_mapping_changes(self):
+        nr.tick(self.cfg, self.db, 1800000000, True, {"bedroom": 18.0, "kids": 19.0})
+        remapped = dict(self.cfg, RADIATOR_SPALNA="climate.replacement")
+        nr.tick(remapped, self.db, 1800000060, False, {})
+        self.assertIn(("climate.spalna_radiator", 21.0), self.writes)
+        self.assertNotIn("climate.replacement", [entity for entity, _ in self.writes])
+        self.assertEqual(nr.status(self.db)["rooms"], {})
+
     def test_already_restored_target_is_observed_without_write_ack(self):
         nr._save(self.db, {"active": True, "rooms": {"spalna": {
             "original": 21.0, "applied": 21.0, "owned": True,

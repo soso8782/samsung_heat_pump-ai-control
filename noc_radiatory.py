@@ -151,6 +151,13 @@ def tick(cfg, c, now, active, u):
     state["errors"] = {}
     dry = is_dry(cfg)
     entities = _entity_map(cfg)
+    # A config change during a tick must never discard the original target.
+    # An existing schedule retains its HA entity until it restores that target.
+    for room, row in state["rooms"].items():
+        if room in _ENTITIES and isinstance(row, dict):
+            previous = row.get("entity")
+            if isinstance(previous, str) and _ENT_RE.fullmatch(previous):
+                entities[room] = previous
 
     # No stored snapshot means no reason to contact HA on an inactive minute.
     if not active and not state["rooms"]:

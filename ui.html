@@ -964,6 +964,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </div>
 
   <div class="tab" id="tab-cidla" role="tabpanel" aria-labelledby="tabl-cidla" hidden>
+  <heating-sensor-setup></heating-sensor-setup>
   <section class="panel pad">
     <div class="head"><h2 data-i18n="nav.cidla">Čidlá</h2><span class="sub" data-i18n="cidla.sub">Okná, dvere a teploty z Home Assistanta</span></div>
     <div class="tools">
@@ -1452,6 +1453,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   <p id="notification-body" aria-live="polite"></p>
   <form method="dialog"><button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button></form>
 </dialog>
+<script type="module" src="assets/sensor-setup.js"></script>
 <script src="assets/insights.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -4452,6 +4454,14 @@ async function startApp(a) {
     setInterval(() => { if (authed) { loadStatus().catch(() => {}); refreshTab(false); } }, 60000);
     setInterval(() => { if (authed) refreshTab(true); }, 300000); }
 }
+i18nReady.then(async () => {
+  await customElements.whenDefined("heating-sensor-setup");
+  $("heating-sensor-setup").configure({
+    language: LANG,
+    request: body => body?.restart ? api("api/restart", {}) : api("api/sensor_setup", body),
+    onSave: () => { loadContacts(true).catch(() => {}); loadTemps(true).catch(() => {}); },
+  });
+});
 i18nReady.then(() => Insights.init());
 i18nReady.then(() => gateEntry());   /* štart aplikácie až po načítaní prekladov */
 </script>

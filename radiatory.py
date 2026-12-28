@@ -29,7 +29,8 @@ def number(x, low, high):
 
 
 def entities(cfg):
-    names = {cfg.get("RADIATOR_" + k.upper(), "climate." + k + "_radiator"): k for k in NAMES}
+    rooms = NAMES.keys() | set(profil.room_keys())
+    names = {cfg.get("RADIATOR_" + key.upper(), "climate." + key + "_radiator"): key for key in sorted(rooms)}
     names[cfg.get("RADIATOR_WEATHER", "weather.domov")] = "_weather"
     return {e: k for e, k in names.items() if re.fullmatch(r"(climate|weather)\.[a-z0-9_]+", e)}
 

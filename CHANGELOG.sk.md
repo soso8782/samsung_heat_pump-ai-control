@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.3.7] – 2026-12-28
+
+- Priradenie teplomerov, hlavíc a okenných kontaktov k izbám vo webovej aplikácii aj v paneli Home Assistanta.
+
 ## [4.3.6] – 2026-12-28
 
 - Rozširuje históriu bočného panela Home Assistanta o ďalšie teploty, izbové snímače a kompresor za 24 hodín alebo sedem dní.
