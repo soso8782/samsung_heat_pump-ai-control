@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.5] – 2026-12-28
+
+- Open the full heating message directly from its push notification, including weekly summaries and recommendations.
+
 ## [4.3.4] – 2026-12-28
 
 - Record verified morning radiator restores across restarts. Add stricter energy matching, an offline cycle-warning variant, and historical comfort-curve suggestions.

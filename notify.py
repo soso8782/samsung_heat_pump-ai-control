@@ -224,12 +224,31 @@ def badge_value(cfg):
     return None
 
 
-def push_payload(cfg, title, message, kind):
+def push_payload(cfg, title, message, kind, notification_id=None):
     d = {"title": str(title or "")[:120], "body": str(message or "")[:600], "tag": kind, "url": "/"}
+    if notification_id is not None:
+        d["url"] = "/?notification=%d" % notification_id
     b = badge_value(cfg)
     if b is not None:
         d["badge"] = b
     return d
+
+
+def _store_notification(c, now, kind, title, message):
+    # Commit before sending so a device can open the message as soon as it arrives.
+    notification_id = c.execute(
+        "INSERT INTO notify_log(ts, kind, title, message) VALUES(?,?,?,?)",
+        (now, kind, title, message)).lastrowid
+    c.commit()
+    return notification_id
+
+
+def read_notification(c, notification_id, role):
+    row = c.execute("SELECT kind, ts, title, message FROM notify_log WHERE id=?",
+                    (notification_id,)).fetchone()
+    if not row or (role != "admin" and row[0] not in PUSH_USER_KINDS):
+        return None
+    return dict(zip(("ts", "title", "message"), row[1:]))
 
 
 def push_targets(c, kind=None, email=False):
@@ -327,7 +346,13 @@ def push_test(cfg, c, email, lang="sk"):
         print("[DRY_RUN] skúšobný push na %d zariadení" % len(targets), flush=True)
         return 200, {"ok": True, "dry": True, "devices": len(targets), "sent": 0,
                      "note": tr("srv.notify.dry_nic", lang)}
-    n, errs = push_deliver(cfg, c, targets, push_payload(cfg, tr("srv.notify.skuska_titul", lang), tr("srv.notify.skuska_text", lang), "test"), lang=lang)
+    title, message = tr("srv.notify.skuska_titul", lang), tr("srv.notify.skuska_text", lang)
+    notification_id = _store_notification(c, int(time.time()), "test", title, message)
+    payload = push_payload(cfg, title, message, "test", notification_id)
+    n, errs = push_deliver(cfg, c, targets, payload, lang=lang)
+    c.execute("UPDATE notify_log SET ok=?, error=? WHERE id=?",
+              (int(n > 0), errs[0] if not n and errs else None, notification_id))
+    c.commit()
     out = {"ok": n > 0, "devices": len(targets), "sent": n}
     if n == 0:
         out["error"] = errs[0] if errs else tr("srv.notify.odoslanie_zlyhalo", lang)
@@ -335,9 +360,9 @@ def push_test(cfg, c, email, lang="sk"):
 
 
 # ---------------------------------------------------------------- hlavné rozhranie
-def event(cfg, kind, title, message):
+def event(cfg, kind, title, message, *, detail=None):
     """Pošle upozornenie s predvoleným cooldownom pre daný druh."""
-    return send(cfg, title, message, kind, COOLDOWNS.get(kind, 0))
+    return send(cfg, title, message, kind, COOLDOWNS.get(kind, 0), detail=detail)
 
 
 def target_changed(cfg, old, new, who):
@@ -353,7 +378,7 @@ def target_changed(cfg, old, new, who):
         return False, ("%s: %s" % (type(e).__name__, e))[:300]
 
 
-def send(cfg, title, message, kind, cooldown_s=0):
+def send(cfg, title, message, kind, cooldown_s=0, *, detail=None):
     """Webhook (POST {"title","message","kind"} na NOTIFY_URL, ak je nastavená) a Web Push na zariadenia podľa druhu a roly.
     Kanály sú nezávislé. Cooldown platí pre celé upozornenie. Vracia (ok, chyba); ok = aspoň jeden kanál uspel."""
     url = (cfg.get("NOTIFY_URL") or "").strip()
@@ -371,7 +396,10 @@ def send(cfg, title, message, kind, cooldown_s=0):
             f = c.execute("SELECT max(ts) FROM notify_log WHERE kind=? AND ok=0", (kind,)).fetchone()
             if f and f[0] and now - f[0] < 300 and (not r or not r[0] or r[0] < f[0]):
                 return False, "predchádzajúci pokus zlyhal, skúsim neskôr"   # nezahlcovať nefunkčný kanál
-        title, message = str(title or "")[:200], str(message or "")[:1500]
+        title = str(title or "")[:200]
+        full_message = str(detail if detail is not None else message or "")[:6000]
+        message = str(message or "")[:1500]
+        notification_id = _store_notification(c, now, kind, title, full_message)
         ok, err = True, None
         if is_dry(cfg):
             print("[DRY_RUN] upozornenie [%s] %s: %s (webhook: %s, push zariadení: %d)" % (kind, title, message, "áno" if url else "nie", len(targets)), flush=True)
@@ -389,15 +417,14 @@ def send(cfg, title, message, kind, cooldown_s=0):
                 except Exception as e:
                     errs.append("webhook: %s: %s" % (type(e).__name__, e))
             if targets:
-                n, perrs = push_deliver(cfg, c, targets, push_payload(cfg, title, message, kind), lang=i18n.home_lang(cfg))
+                n, perrs = push_deliver(cfg, c, targets, push_payload(cfg, title, message, kind, notification_id), lang=i18n.home_lang(cfg))
                 oks += 1 if n else 0
                 errs += perrs
             ok = oks > 0
             err = ("; ".join(errs)[:300] or None) if (errs or not ok) else None
             if not ok and not err:
                 err = "odoslanie zlyhalo"
-        c.execute("INSERT INTO notify_log(ts, kind, title, message, ok, error) VALUES(?,?,?,?,?,?)",
-                  (now, kind, title, message, 1 if ok else 0, err))
+        c.execute("UPDATE notify_log SET ok=?, error=? WHERE id=?", (1 if ok else 0, err, notification_id))
         c.commit()
         return ok, (None if ok else err)
     except Exception as e:
@@ -423,7 +450,7 @@ def err_text(err, lang="sk"):
 def status(cfg, c):
     """Pre web: nastavené?, čas posledného úspešného odoslania, posledná chyba (ak posledný pokus zlyhal), počet push zariadení."""
     last_ok = c.execute("SELECT max(ts) FROM notify_log WHERE ok=1").fetchone()[0]
-    r = c.execute("SELECT ok, error FROM notify_log ORDER BY ts DESC, id DESC LIMIT 1").fetchone()
+    r = c.execute("SELECT ok, error FROM notify_log WHERE ok IS NOT NULL ORDER BY ts DESC, id DESC LIMIT 1").fetchone()
     return {"configured": bool((cfg.get("NOTIFY_URL") or "").strip()), "last_ok": last_ok,
             "last_error": r[1] if r and not r[0] else None,
             "push_devices": c.execute("SELECT count(*) FROM push_subs").fetchone()[0]}

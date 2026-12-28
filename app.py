@@ -1411,7 +1411,7 @@ def session_valid(c, tok):
 
 
 LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
-USER_GET = ("/api/status", "/api/utlm", "/api/messages", "/api/push/key", "/api/push/status", "/api/series", "/api/spotreba", "/api/naklady/odhad", "/api/tarifa", "/api/vonku", "/api/akokuri")    # čo smie rola `user` (okrem /api/auth a statických súborov)
+USER_GET = ("/api/status", "/api/utlm", "/api/messages", "/api/push/key", "/api/push/status", "/api/push/notification", "/api/series", "/api/spotreba", "/api/naklady/odhad", "/api/tarifa", "/api/vonku", "/api/akokuri")    # čo smie rola `user` (okrem /api/auth a statických súborov)
 USER_POST = ("/api/message", "/api/user_target", "/api/utlm", "/api/tuv_boost", "/api/logout", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test", "/api/push/remove")
 NO_PERM = {"error": "Na túto akciu nemáš oprávnenie."}
 
@@ -2080,6 +2080,16 @@ class H(BaseHTTPRequestHandler):
                                                         p.get("krok", ["1"])[0] or 1, lang=lang))
                 except ValueError as e:
                     return self.send(400, {"error": str(e)})
+            if u.path == "/api/push/notification":
+                raw_id = p.get("id", [""])[0]
+                if not re.fullmatch(r"[1-9][0-9]{0,18}", raw_id) or int(raw_id) > 2**63 - 1:
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+                c = adb(cfg)
+                try:
+                    message = notify.read_notification(c, int(raw_id), role)
+                    return self.send(200, message) if message else self.send(404, {"error": "not found"})
+                finally:
+                    c.close()
             if u.path == "/api/push/status":
                 c = adb(cfg)
                 try:

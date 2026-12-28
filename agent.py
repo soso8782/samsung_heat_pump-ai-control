@@ -1736,7 +1736,7 @@ def weekly(cfg, c, now=None):
         c.commit()
         set_state(c, "last_weekly", today)
         first2 = " ".join(re.split(r"(?<=[.!?])\s+", suhrn)[:2])
-        notify.event(cfg, "tyzden", tr("srv.agent.tyzden_t", i18n.home_lang(cfg)), first2[:600])
+        notify.event(cfg, "tyzden", tr("srv.agent.tyzden_t", i18n.home_lang(cfg)), first2[:600], detail=text)
         print(time.strftime("%F %T"), "týždenný súhrn uložený", flush=True)
         return True
     except Exception as e:

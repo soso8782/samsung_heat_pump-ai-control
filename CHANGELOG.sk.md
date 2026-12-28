@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.3.5] – 2026-12-28
+
+- Ťuknutie na upozornenie otvorí celú správu o kúrení vrátane týždenných súhrnov a odporúčaní.
+
 ## [4.3.4] – 2026-12-28
 
 - Zaznamenáva potvrdené ranné návraty hlavíc aj po reštarte. Pridáva prísnejšie porovnanie spotreby, spätný test ďalšieho varovania pred cyklovaním a návrhy vykurovacej krivky podľa histórie.

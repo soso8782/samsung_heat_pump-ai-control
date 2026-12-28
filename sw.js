@@ -1,6 +1,6 @@
 // Service worker pre Web Push. Bez cachovania.
 // Verzia: zmena tohto riadku vynuti aktualizaciu service workera (v2.2: jazyky webu, novy ui.html).
-var SW_VERSION = "2.4.0-i18n-1";
+var SW_VERSION = "4.3.5";
 // iOS vyzaduje showNotification pri KAZDOM push (ziadne tiche pushe).
 self.addEventListener("install", function () {
   self.skipWaiting();
@@ -36,14 +36,24 @@ self.addEventListener("push", function (event) {
 
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
-  var url = (event.notification.data && event.notification.data.url) || "/";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-      for (var i = 0; i < list.length; i++) {
-        var c = list[i];
-        if ("focus" in c) return c.focus();
+  var scope = new URL(self.registration.scope);
+  var url = new URL((event.notification.data && event.notification.data.url) || "/", scope);
+  if (url.origin !== scope.origin || url.pathname !== scope.pathname) url = scope;
+  event.waitUntil((async function () {
+    var list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (var c of list) {
+      var current = new URL(c.url);
+      if (current.origin !== scope.origin || ![scope.pathname, scope.pathname + "index.html"].includes(current.pathname)) continue;
+      try {
+        if (current.href !== url.href) {
+          c = await c.navigate(url.href);
+          if (!c) continue;
+        }
+        return await c.focus();
+      } catch (e) {
+        // If the app window closed or navigation failed, open the link below.
       }
-      return self.clients.openWindow(url);
-    })
-  );
+    }
+    return self.clients.openWindow(url.href);
+  })());
 });

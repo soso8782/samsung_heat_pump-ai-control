@@ -638,6 +638,9 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
 .pwerr ul{margin:6px 0 0;padding-left:20px}
 .pwerr{overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;animation:none!important}}
+#notification-detail{background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:16px;padding:20px;box-shadow:var(--shadow-pop);width:min(38rem,calc(100% - 2rem));max-height:85dvh;overflow:auto}
+#notification-detail::backdrop{background:rgba(0,0,0,.6)}
+#notification-body{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1443,6 +1446,12 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   </section>
 </div>
 
+<dialog id="notification-detail" aria-labelledby="notification-title">
+  <h2 id="notification-title" data-i18n="spolocne.push_detail_title">Správa z kúrenia</h2>
+  <div id="notification-date" class="sub"></div>
+  <p id="notification-body" aria-live="polite"></p>
+  <form method="dialog"><button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button></form>
+</dialog>
 <script src="assets/insights.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -4344,9 +4353,41 @@ $("#testkey").onclick = async () => { if ($("#apikey").value.trim() || window.__
 let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!authed) return; syncTopH(); if (curTab === "prehlad") drawScale(); else if (curTab === "den" && dayData) drawCharts(); else if (curTab === "statistiky" && window.StatsUI) window.StatsUI.resize(); }, 150); });
 
 /* prihlásenie / prvé nastavenie hesla */
+const notificationDialog = $("#notification-detail");
+async function openPushMessage() {
+  const id = new URL(location.href).searchParams.get("notification");
+  if (!id || !authed) return;
+  $("#notification-title").textContent = t("spolocne.push_detail_title");
+  $("#notification-date").textContent = "";
+  $("#notification-body").textContent = t("spolocne.push_detail_loading");
+  if (!notificationDialog.open) notificationDialog.showModal();
+  try {
+    const message = await api("api/push/notification?id=" + encodeURIComponent(id));
+    if (!authed || !notificationDialog.open) return;
+    if (message.error) {
+      $("#notification-body").textContent = t("spolocne.push_detail_unavailable");
+      return;
+    }
+    $("#notification-title").textContent = message.title || t("spolocne.push_detail_title");
+    $("#notification-date").textContent = new Date(message.ts * 1000).toLocaleString(LOCALE);
+    $("#notification-body").textContent = message.message;
+  } catch (error) {
+    if (!error.auth && notificationDialog.open) {
+      $("#notification-body").textContent = t("spolocne.server_neodpoveda");
+    }
+  }
+}
+notificationDialog.addEventListener("close", () => {
+  $("#notification-body").textContent = "";
+  if (!authed) return;
+  const url = new URL(location.href);
+  url.searchParams.delete("notification");
+  history.replaceState(history.state, "", url);
+});
 let gateMode = "login", timersSet = false;
 function showGate(mode, msg) {
   authed = false; gateMode = mode; alertsHtml = null; ROLE = "admin"; ME = ""; document.body.classList.remove("role-user");
+  if (notificationDialog.open) notificationDialog.close();
   clearBadge(); resetFavicon(); PUSH.state = "load"; PUSH.status = null; PUSH.msg = null; statusData = null;
   $("#apptop").hidden = $("#main").hidden = $("#alerts").hidden = true; $("#tip").style.display = "none";
   $("#gate").hidden = false; $("#gateacc").hidden = true; $("#gateform").hidden = false;
@@ -4404,6 +4445,7 @@ async function startApp(a) {
   ME = ""; ROLE = "admin"; applyRole(a && a.role, a && a.email);
   window.__modelDirty = window.__ivDirty = window.__fbDirty = window.__gapDirty = 0; chatNote = ""; roomDraft = roomMsg = null; msgList = [];
   closeRoom(true); closeTuv(true); loadedTabs.clear(); curTab = null; dayData = null; dayStale = false; syncTopH();
+  openPushMessage();
   await Promise.allSettled([loadStatus()]);
   route(); syncTopH(); pushRefresh().catch(() => {});
   if (!timersSet) { timersSet = true;
