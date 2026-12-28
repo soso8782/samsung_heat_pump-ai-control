@@ -1946,12 +1946,26 @@ class H(BaseHTTPRequestHandler):
                 if night_schedule is not None:
                     data["night_schedule"] = night_schedule
                     runtime = st["utlm"]
+                    radiator_state = runtime.get("radiators") or {}
+                    observed = radiator_state.get("observed") or {}
+                    owned_rooms = radiator_state.get("rooms") or {}
+                    room_temperatures = runtime.get("room_temperatures") or {}
                     data["night_state"] = {
                         "phase": runtime.get("state"),
                         "next_change": runtime.get("next_change"),
-                        "radiators": {room: {k: row.get(k) for k in ("original", "applied", "manual")}
-                                      for room, row in (runtime.get("radiators") or {}).get("rooms", {}).items()
-                                      if room in ("spalna", "detska")},
+                        "water_phase": (runtime.get("water") or {}).get("phase"),
+                        "radiators": {room: {
+                            "original": (owned_rooms.get(room) or {}).get("original"),
+                            "applied": (owned_rooms.get(room) or {}).get("applied"),
+                            "manual": bool((owned_rooms.get(room) or {}).get("manual")),
+                            "pending_restore": bool((owned_rooms.get(room) or {}).get("restoring") or
+                                (runtime.get("state") != "night" and
+                                 (owned_rooms.get(room) or {}).get("owned") and
+                                 (owned_rooms.get(room) or {}).get("applied") is not None)),
+                            "room_temperature": room_temperatures.get(room),
+                            "observed_target": (observed.get(room) or {}).get("goal"),
+                            "valve": (observed.get(room) or {}).get("valve"),
+                        } for room in ("spalna", "detska")},
                     }
                 from zone_telemetry import build_zone_telemetry
                 zones = build_zone_telemetry(cfg)

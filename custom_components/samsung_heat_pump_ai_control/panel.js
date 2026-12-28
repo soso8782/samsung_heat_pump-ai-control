@@ -19,6 +19,8 @@ const labels = {
     prec_mode: "Away mode", away_value: "Away target (°C)", agent: "Agent mode",
     roomTarget: "Reference room target", boost: "Boost hot water", run: "Run agent now",
     applied: "Target set by the schedule", original: "Previous target", manual: "Manual change",
+    measuredRoom: "Measured room temperature", observedTarget: "Observed radiator target", valve: "Valve",
+    pendingRestore: "Daytime restore pending", waterPhase: "Water phase",
     note: "Times use the heating server’s time zone. The automatic two-room schedule applies to radiator profiles.",
   },
   sk: {
@@ -39,6 +41,8 @@ const labels = {
     prec_mode: "Režim neprítomnosti", away_value: "Cieľ pri odchode (°C)", agent: "Režim agenta",
     roomTarget: "Cieľ referenčnej izby", boost: "Rýchly ohrev TÚV", run: "Spustiť agenta",
     applied: "Cieľ z nočného plánu", original: "Pôvodný cieľ", manual: "Ručná zmena",
+    measuredRoom: "Nameraná teplota izby", observedTarget: "Zistený cieľ radiátora", valve: "Ventil",
+    pendingRestore: "Čaká sa na denný návrat", waterPhase: "Fáza vody",
     note: "Časy platia v časovom pásme servera kúrenia. Automatický plán pre dve hlavice platí pri radiátorovom profile.",
   },
 };
@@ -157,9 +161,11 @@ class SamsungHeatingPanel extends HTMLElement {
     const next = runtime.next_change ? new Date(runtime.next_change * 1000).toLocaleString(this._hass.language) : "—";
     const info = `<section class="card"><h2>${html(l.phase)}</h2><strong>${html(phase)}</strong>
       <p>${html(l.next)} · ${html(next)}</p>
-      ${Object.entries(runtime.radiators || {}).map(([room, row]) =>
-        `<p><b>${html(l[room === "spalna" ? "bedroom" : "kids"])}</b> · ${html(row.manual ? l.manual :
-          `${l.applied} ${this.number(row.applied)} · ${l.original} ${this.number(row.original)}`)}</p>`).join("")}</section>`;
+      ${runtime.water_phase ? `<p>${html(l.waterPhase)} · ${html(this.phaseLabel(runtime.water_phase))}</p>` : ""}
+      <div class="rooms">${Object.entries(runtime.radiators || {}).map(([room, row]) =>
+        `<div><b>${html((state.izby || []).find(r => r.kluc === room)?.nazov || l[room === "spalna" ? "bedroom" : "kids"])}</b>
+          <strong>${html(this.number(row.room_temperature))}</strong>${this.radiatorDetails(row)}
+          ${row.manual ? `<p>${html(l.manual)}</p>` : ""}</div>`).join("")}</div></section>`;
     if (!state.night_schedule) return info + `<p class="card">${html(l.upgrade)}</p>`;
     const n = {...state.night_schedule, ...(this.formDraft?.action === "night" ? this.formDraft.values : {})};
     const delta = Math.abs(n.delta);
@@ -191,15 +197,40 @@ class SamsungHeatingPanel extends HTMLElement {
     const l = this.l;
     const values = [["outdoor", state.vonku], ["supply", state.voda?.vystup], ["return", state.voda?.spiatocka],
       ["compressor", state.kompresor?.frekvencia, "Hz"], ["hotWater", state.tuv?.teplota]];
+    if (state.night_state?.water_phase) values.push(["waterPhase", this.phaseLabel(state.night_state.water_phase), ""]);
+    const radiatorRows = state.night_state?.radiators || {};
     return `<div class="tiles">${values.map(([key, value, unit]) =>
-      `<div class="card tile"><span>${html(l[key])}</span><strong>${html(this.number(value, unit))}</strong></div>`).join("")}</div>
+      `<div class="card tile"><span>${html(l[key])}</span><strong>${html(key === "waterPhase" ? value : this.number(value, unit))}</strong></div>`).join("")}</div>
       <section class="card"><h2>${html(l.temperature)}</h2>
       ${this.history.some(row => typeof row.supply === "number" || typeof row.return === "number" || typeof row.target === "number")
         ? `<canvas role="img" aria-label="${html(l.temperature)}"></canvas><div class="legend">${this.chartSeries().map(([key, color]) =>
           `<span><i style="background:${color}"></i>${html(l[key])}</span>`).join("")}</div>`
         : `<p>${html(l.noHistory)}</p>`}</section>
-      <section class="card"><h2>${html(l.rooms)}</h2><div class="rooms">${(state.izby || []).map(room =>
-        `<div><span>${html(room.nazov)}</span><strong>${html(this.number(room.teplota))}</strong></div>`).join("")}</div></section>`;
+      <section class="card"><h2>${html(l.rooms)}</h2><div class="rooms">${(state.izby || []).map(room => {
+        const detail = radiatorRows[room.kluc] || {};
+        const measured = detail.room_temperature ?? room.teplota;
+        return `<div><span>${html(room.nazov)}</span><strong>${html(this.number(measured))}</strong>
+          ${this.radiatorDetails(detail)}</div>`;
+      }).join("")}</div></section>`;
+  }
+
+  radiatorDetails(row) {
+    const l = this.l;
+    const goal = typeof row.observed_target === "number"
+      ? `<p>${html(l.observedTarget)} · ${html(this.number(row.observed_target))}</p>` : "";
+    const valve = typeof row.valve === "number" && Number.isFinite(row.valve)
+      ? `<p>${html(l.valve)} · ${html(this.number(row.valve, "%"))}</p>` : "";
+    const restore = row.pending_restore
+      ? `<p>${html(l.pendingRestore)} · ${html(this.number(row.original))}</p>` : "";
+    return goal + valve + restore;
+  }
+
+  phaseLabel(value) {
+    const sk = this._hass?.language?.startsWith("sk");
+    const phases = {pending: sk ? "Čaká" : "Pending", active: sk ? "Aktívna" : "Active",
+      paused: sk ? "Pozastavená" : "Paused", waiting: sk ? "Čaká na podmienky" : "Waiting for conditions",
+      override: sk ? "Ručný zásah" : "Manual override", error: sk ? "Chyba" : "Error"};
+    return phases[value] || String(value);
   }
 
   chartSeries() {

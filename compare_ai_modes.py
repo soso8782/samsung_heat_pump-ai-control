@@ -13,6 +13,7 @@ import os
 import sqlite3
 import statistics
 import time
+from datetime import datetime, timedelta
 from collections import defaultdict
 
 
@@ -99,25 +100,94 @@ def summarize_day(day, hours, room, energy, min_hours):
         if actual is not None and target is not None:
             errors.append(actual - target)
             comfort.append(actual < target - 0.5)
+    room_values = [finite(h.get(room)) for h in hours]
+    room_values = [x for x in room_values if x is not None]
+    dhw = [finite(h.get("tuv_min")) for h in hours]
     return {"date": day, "mode": mode, "hours": coverage,
             "energy_kwh": sum(e) if len(e) == coverage else None,
             "energy_hours": len(e),
             "outdoor_c": statistics.mean(outdoor) if outdoor else None,
+            "room_c_mean": statistics.mean(room_values) if room_values else None,
             "room_target_delta_c": statistics.mean(errors) if errors else None,
             "hours_below_target_minus_0_5c_pct": 100 * sum(comfort) / len(comfort) if comfort else None,
             "comfort_hours": len(comfort),
-            "dhw_minutes": sum(finite(h.get("tuv_min")) or 0 for h in hours),
+            "dhw_minutes": sum(dhw) if len(dhw) == coverage and all(x is not None for x in dhw) else None,
             "compressor_starts": sum(finite(h.get("starty")) or 0 for h in hours),
             "heating_minutes": sum(finite(h.get("kurenie_min", h.get("beh_min"))) or 0 for h in hours)}
 
 
 def aggregate(days):
     out = {"days": len(days)}
-    for key in ("energy_kwh", "outdoor_c", "room_target_delta_c", "hours_below_target_minus_0_5c_pct", "dhw_minutes", "compressor_starts", "heating_minutes"):
+    for key in ("energy_kwh", "outdoor_c", "room_c_mean", "room_target_delta_c", "hours_below_target_minus_0_5c_pct", "dhw_minutes", "compressor_starts", "heating_minutes"):
         vals = [d[key] for d in days if d.get(key) is not None]
+        out[key + "_observed_days"] = len(vals)
         out[key + "_mean"] = round(statistics.mean(vals), 3) if vals else None
         out[key + "_median"] = round(statistics.median(vals), 3) if vals else None
     return out
+
+
+# Fixed, predeclared calipers keep the matched sample interpretable and avoid
+# tuning matching to the observed energy outcome. Values are daily means/totals.
+MATCH_CALIPERS = {"outdoor_c": 2.0, "room_c_mean": 0.5,
+                  "room_target_delta_c": 0.5, "dhw_minutes": 30.0}
+
+
+def match_days(groups):
+    """Greedy minimum-distance one-to-one matching on weather, comfort, DHW.
+
+    Candidate pairs must be within every fixed caliper. Sorting all candidates
+    by normalized Euclidean distance and then date makes ties deterministic.
+    Energy and compressor starts are deliberately not matching variables.
+    """
+    advise, control = groups.get("advise", []), groups.get("control", [])
+    candidates = []
+    keys = tuple(MATCH_CALIPERS)
+    for ai, a in enumerate(advise):
+        for ci, c in enumerate(control):
+            vals = [(finite(a.get(k)), finite(c.get(k))) for k in keys]
+            if any(x is None or y is None for x, y in vals):
+                continue
+            # Only retain complete energy comparisons in the matched sample.
+            if finite(a.get("energy_kwh")) is None or finite(c.get("energy_kwh")) is None:
+                continue
+            diffs = [abs(x-y) for x, y in vals]
+            if any(d > MATCH_CALIPERS[k] for k, d in zip(keys, diffs)):
+                continue
+            distance = math.sqrt(sum((d / MATCH_CALIPERS[k]) ** 2 for k, d in zip(keys, diffs)))
+            candidates.append((distance, a["date"], c["date"], ai, ci, diffs))
+    candidates.sort()
+    used_a, used_c, pairs = set(), set(), []
+    for distance, adate, cdate, ai, ci, diffs in candidates:
+        if ai in used_a or ci in used_c:
+            continue
+        used_a.add(ai); used_c.add(ci)
+        a, c = advise[ai], control[ci]
+        pairs.append({"advise_date": adate, "control_date": cdate,
+                      "normalized_distance": round(distance, 3),
+                      "absolute_covariate_differences": {k: round(d, 3) for k, d in zip(keys, diffs)},
+                      "advise": a, "control": c,
+                      "energy_kwh_difference_advise_minus_control": round(a["energy_kwh"] - c["energy_kwh"], 3)
+                          if a.get("energy_kwh") is not None and c.get("energy_kwh") is not None else None})
+    matched = {"advise": [p["advise"] for p in pairs], "control": [p["control"] for p in pairs]}
+    return pairs, {m: aggregate(ds) for m, ds in matched.items()}
+
+
+def expected_day_hours(day):
+    """Number of local hourly starts in a calendar day, including DST days."""
+    start = time.mktime(time.strptime(day, "%Y-%m-%d"))
+    next_day = (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+    end = time.mktime(time.strptime(next_day, "%Y-%m-%d"))
+    return int(round((end - start) / 3600))
+
+
+def complete_hourly_day(day, rows):
+    expected = expected_day_hours(day)
+    stamps = [finite(h.get("ts")) for h in rows]
+    if len(rows) != expected or any(ts is None for ts in stamps):
+        return False
+    starts = sorted(int(ts) for ts in stamps)
+    start = int(time.mktime(time.strptime(day, "%Y-%m-%d")))
+    return starts == [start + 3600 * i for i in range(expected)]
 
 
 def main():
@@ -152,26 +222,47 @@ def main():
         hours_with_mode += 1
     daily_all = []
     mixed_or_short = 0
+    incomplete = 0
+    current_day = time.strftime("%Y-%m-%d", time.localtime())
+    current_excluded = 0
     for day, rows in sorted(by_day.items()):
-        if len(rows) < args.min_day_hours or len({r["mode"] for r in rows}) != 1:
+        if day == current_day:
+            current_excluded += 1
+            continue
+        if len({r["mode"] for r in rows}) != 1:
             mixed_or_short += 1
+            continue
+        # A partial day can bias daily totals. Require every local hourly slot
+        # to have usable, recent mode attribution, even if min-day-hours is lower.
+        if len(rows) < args.min_day_hours or not complete_hourly_day(day, rows):
+            incomplete += 1
             continue
         result = summarize_day(day, rows, room, energy, args.min_day_hours)
         if result:
             daily_all.append(result)
     groups = {m: [d for d in daily_all if d["mode"] == m] for m in ("advise", "control")}
+    matched_pairs, matched_groups = match_days(groups)
     output = {
         "label": "observational, non-causal comparison",
         "source": {"stats_db": os.path.abspath(args.stats_db), "agent_db": os.path.abspath(args.agent_db),
                    "hourly_rows": len(hourly), "logged_mode_observations": len(observations),
-                   "hours_with_recent_mode": hours_with_mode, "excluded_mixed_or_short_days": mixed_or_short},
+                   "hours_with_recent_mode": hours_with_mode, "excluded_mixed_or_short_days": mixed_or_short,
+                   "excluded_partial_or_incomplete_days": incomplete,
+                   "excluded_current_day": current_excluded},
         "definitions": {"mode_assignment": "latest logged agent.runs mode at or before each hourly midpoint, with configurable maximum age",
                         "eligible_day": "at least min-day-hours attributed hourly rows, with one consistent mode all day",
                         "energy_column": energy, "comfort_room_column": room,
                         "comfort_metric": "mean room minus target and percent of observed room-hours below target by >0.5 C",
-                        "dhw": "tuv_min is shown separately because hot-water heating affects energy and compressor starts"},
+                        "dhw": "tuv_min is shown separately because hot-water heating affects energy and compressor starts",
+                        "matching": {"method": "greedy one-to-one minimum normalized distance, deterministic date tie-break",
+                                     "covariates": list(MATCH_CALIPERS), "calipers": MATCH_CALIPERS,
+                                     "energy_requirement": "both days must have complete observed energy before pairing",
+                                     "complete_day": "all local hourly starts must be present and have recent, consistent mode attribution",
+                                     "coverage": "observed_days fields report non-missing daily values, including DHW coverage"}},
         "groups": {m: aggregate(ds) for m, ds in groups.items()},
         "daily": daily_all,
+        "matched": {"pairs": matched_pairs, "groups": matched_groups,
+                    "warning": "Matched comparisons remain observational and may retain confounding."},
         "warning": "Mode exposure is inferred from run logs, which may be sparse. Weather, occupancy, tariffs, setpoints, and other interventions can confound differences. Do not interpret group differences as AI-caused savings or comfort changes."}
     print(json.dumps(output, ensure_ascii=False, indent=2))
 

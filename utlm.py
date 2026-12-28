@@ -720,9 +720,18 @@ def status_block(cfg, c, now=None, admin=True):
         try:
             import noc_radiatory
             import noc_voda
+            import radiatory
             out["radiators"] = noc_radiatory.status(c)
             out["room_temperatures"] = {k: v for k, v in room_temps(cfg, now).items() if k in ("spalna", "detska")}
             out["water"] = noc_voda.status(c)
+            try:
+                live = radiatory.status(c, now).get("live", {}).get("rooms", {})
+                out["radiators"]["observed"] = {
+                    room: {field: live[room].get(field) for field in ("goal", "valve")}
+                    for room in ("spalna", "detska") if room in live
+                }
+            except (ValueError, KeyError, TypeError):
+                out["radiators"]["observed"] = {}
         except ImportError:
             pass
     return out

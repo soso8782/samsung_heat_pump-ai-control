@@ -1,4 +1,5 @@
 """A full scheduled night, using a local database and fake HA and ESP devices."""
+import json
 from unittest import main
 from unittest.mock import patch
 import agent
@@ -10,6 +11,19 @@ from test_utlm import Base, ts
 
 
 class NightIntegration(Base):
+    def test_valve_and_target_use_only_recent_observation(self):
+        now = ts(2026, 12, 27, 21, 59)
+        set_state(self.c, "rad_live", json.dumps({
+            "ts": now - 60, "rooms": {
+                "spalna": {"goal": 22.5, "valve": 0},
+                "detska": {"goal": 22.5, "valve": None},
+            }
+        }))
+        valve = utlm.status_block(self.cfg, self.c, now)["radiators"]["observed"]
+        self.assertEqual(valve["spalna"], {"goal": 22.5, "valve": 0})
+        self.assertIsNone(valve["detska"]["valve"])
+        self.assertEqual(utlm.status_block(self.cfg, self.c, now + 600)["radiators"]["observed"], {})
+
     def test_generic_writer_cannot_set_water_offset(self):
         with self.assertRaises(ValueError):
             agent.esp_set_number(self.cfg, agent.WATER_OFFSET, "-1")

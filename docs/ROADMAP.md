@@ -23,3 +23,9 @@ Analytics includes an observed heating curve, historical short-cycle warnings an
 ## Analysis in 4.2.1
 
 The timeline reports detected and missed short restarts separately from warning outcomes. A restart enters the detection-rate denominator only when its full preceding 30-minute input window is present within the selected day. A restart counts once even if multiple warnings precede it.
+
+## Observational validation
+
+Run `python3 compare_ai_modes.py --room jedalen` from the server installation, using the configured reference-room column. The report matches complete days in each mode by outdoor temperature, room temperature, room-to-target deviation and observed DHW time. The matched energy difference remains observational.
+
+Run `python3 replay_cycle_risk.py --days 28` to compare fixed warning rules on earlier days and the last seven completed days. `offline_validation.py --help` describes how to score a separately exported comfort prediction. These scripts do not change heating settings.

@@ -26,7 +26,7 @@ def _thermostat_demand(value):
     return None
 
 
-def _signal(ts, freq, tw2, wl, thermostat):
+def _signal(ts, freq, tw2, wl, thermostat, *, margin=TARGET_MARGIN_C, require_demand_off=False):
     """Return a signal feature dict for an at-risk minute, or None."""
     if freq is None or freq <= 0 or tw2 is None or wl is None:
         return None
@@ -35,13 +35,13 @@ def _signal(ts, freq, tw2, wl, thermostat):
     # Near the water target while running is directly observable. If a parsed
     # thermostat says heat is still demanded, suppress the signal. Unknown
     # thermostat states remain usable and are exposed in the output.
-    if offset > TARGET_MARGIN_C or demand is True:
+    if offset > margin or demand is True or (require_demand_off and demand is not False):
         return None
     return {"ts": int(ts), "water_offset_c": round(offset, 2),
             "thermostat_demand": demand, "freq": float(freq)}
 
 
-def report(cfg, a, b):
+def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False):
     """Evaluate target-proximity signals against short restarts in [a, b).
 
     Returns JSON-safe counts, minute coverage, timestamped signals, hits,
@@ -100,7 +100,8 @@ def report(cfg, a, b):
                 thermostat_minutes += 1
             if defrost.at(ts) is True or valve.at(ts) == "tank":
                 continue
-            s = _signal(ts, r["freq"], r["tw2"], r["wl"], state)
+            s = _signal(ts, r["freq"], r["tw2"], r["wl"], state,
+                        margin=margin, require_demand_off=require_demand_off)
             if s:
                 raw_sig.append(s)
                 target_minutes += 1
