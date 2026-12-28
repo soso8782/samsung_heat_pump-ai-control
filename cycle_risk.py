@@ -41,7 +41,8 @@ def _signal(ts, freq, tw2, wl, thermostat, *, margin=TARGET_MARGIN_C, require_de
             "thermostat_demand": demand, "freq": float(freq)}
 
 
-def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False):
+def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False,
+           require_approaching=False, approach_window_s=300, approach_drop_c=0.2):
     """Evaluate target-proximity signals against short restarts in [a, b).
 
     Returns JSON-safe counts, minute coverage, timestamped signals, hits,
@@ -64,7 +65,7 @@ def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False):
         rows = tc.execute(
             "SELECT ts, entity, value FROM samples WHERE entity IN (%s) AND ts>=? AND ts<? "
             "AND value IS NOT NULL ORDER BY ts, entity" % ",".join("?" * len(needed)),
-            (*needed.values(), a, b + HORIZON_S + 1)).fetchall()
+            (*needed.values(), a - (approach_window_s if require_approaching else 0), b + HORIZON_S + 1)).fetchall()
         by_ts = {}
         reverse = {v: k for k, v in needed.items()}
         for ts, ent, value in rows:
@@ -102,6 +103,11 @@ def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False):
                 continue
             s = _signal(ts, r["freq"], r["tw2"], r["wl"], state,
                         margin=margin, require_demand_off=require_demand_off)
+            if s and require_approaching:
+                prior = by_ts.get(ts - approach_window_s)
+                if (not prior or not all(k in prior for k in ("tw2", "wl")) or
+                        (prior["wl"] - prior["tw2"]) - (r["wl"] - r["tw2"]) < approach_drop_c):
+                    s = None
             if s:
                 raw_sig.append(s)
                 target_minutes += 1

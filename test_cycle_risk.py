@@ -2,8 +2,11 @@ import os
 import sqlite3
 import tempfile
 import unittest
+import datetime
+from unittest import mock
 
 import cycle_risk
+import replay_cycle_risk
 import stats
 
 
@@ -94,6 +97,43 @@ class CycleRiskTest(unittest.TestCase):
         out = cycle_risk.report(self.cfg, 0, 60)
         self.assertEqual(out["coverage"]["eligible_minutes"], 0)
         self.assertEqual(out["evaluation"]["signals"], 0)
+
+    def test_approaching_variant_uses_only_complete_past_window(self):
+        rows = {t: {"freq": 30, "tw2": 34 + min(t, 300) / 300, "wl": 36}
+                for t in range(0, 2101, 60)}
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF")])
+        base = cycle_risk.report(self.cfg, 300, 600)
+        trend = cycle_risk.report(self.cfg, 300, 600, require_approaching=True)
+        self.assertEqual([s["ts"] for s in base["signals"]], [300])
+        self.assertEqual([s["ts"] for s in trend["signals"]], [300])
+
+        # A constant offset has no qualifying five-minute history, including
+        # at the first point in the requested interval.
+        flat = {t: {"freq": 30, "tw2": 35, "wl": 36} for t in range(0, 2101, 60)}
+        self.put(flat, [(0, "valve", "Room"), (0, "defrost", "OFF")])
+        self.assertEqual(cycle_risk.report(self.cfg, 300, 600, require_approaching=True)["signals"], [])
+
+    def test_replay_runs_each_variant_in_chronological_order_against_baseline(self):
+        today = datetime.date(2025, 1, 9)
+        calls = []
+
+        def fake_bounds(day):
+            return (datetime.date.fromisoformat(day) - datetime.date(1970, 1, 1)).days, 0
+
+        def fake_report(cfg, start, end, **options):
+            calls.append((options, start))
+            return {"evaluation": {"hits": 1, "false_positives": 0, "pending": 0,
+                                    "detected_restarts": 1, "missed_restarts": 0}}
+
+        with mock.patch.object(replay_cycle_risk.casova_os, "_bounds", side_effect=fake_bounds), \
+             mock.patch.object(replay_cycle_risk.cycle_risk, "report", side_effect=fake_report):
+            result = replay_cycle_risk.replay(self.cfg, 8, today=today)
+        self.assertEqual(result["day_order"], "oldest_to_newest")
+        baseline_calls = [ts for options, ts in calls if options == {}]
+        trend_calls = [ts for options, ts in calls if options.get("require_approaching")]
+        self.assertEqual(baseline_calls, sorted(baseline_calls))
+        self.assertEqual(trend_calls, baseline_calls)
+        self.assertIn("approaching_target", result["holdout_days"])
 
 
 if __name__ == "__main__":

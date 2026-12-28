@@ -10,6 +10,13 @@ def day(date, mode, weather=2.0, comfort=0.0, dhw=20.0, energy=10.0):
 
 
 class MatchedDayTests(unittest.TestCase):
+    def test_signed_differences_count_both_outcomes(self):
+        key = "energy_kwh_difference_advise_minus_control"
+        result = cm.paired_differences([{key: 2}, {key: -3}, {key: 0}, {key: None}])
+        self.assertEqual((result["control_lower"], result["advise_lower"], result["equal"]), (1, 1, 1))
+        self.assertEqual(result["mean_advise_minus_control_kwh"], -0.333)
+        self.assertEqual(result["range_advise_minus_control_kwh"], [-3, 2])
+
     def test_pairs_one_to_one_inside_all_calipers(self):
         groups = {
             "advise": [day("2026-01-03", "advise", 1, 0.2, 20, 11),

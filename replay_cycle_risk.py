@@ -13,13 +13,17 @@ VARIANTS = {
     "baseline": {},
     "closer_to_target": {"margin": 0.5},
     "demand_off_only": {"require_demand_off": True},
+    # Uses a five-minute past-only decrease in water offset as an additional
+    # filter. It is an offline candidate and does not update live settings.
+    "approaching_target": {"require_approaching": True},
 }
 
 
 def replay(cfg, days, today=None):
     today = today or datetime.date.today()
     split = max(1, days // 4)
-    result = {"earlier_days": {}, "holdout_days": {}, "holdout_day_count": split}
+    result = {"earlier_days": {}, "holdout_days": {}, "holdout_day_count": split,
+              "day_order": "oldest_to_newest"}
     for name, options in VARIANTS.items():
         earlier, holdout = Counter(), Counter()
         for ago in range(days, 0, -1):

@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.3] – 2026-12-28
+
+- Add read-only morning restore audits, paired energy differences, a cycle trend replay, and a historical comfort review.
+
 ## [4.3.0] – 2026-12-27
 
 - The Home Assistant sidebar API provides hourly water temperature history and night schedule status.

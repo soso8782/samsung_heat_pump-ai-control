@@ -29,3 +29,5 @@ The timeline reports detected and missed short restarts separately from warning 
 Run `python3 compare_ai_modes.py --room jedalen` from the server installation, using the configured reference-room column. The report matches complete days in each mode by outdoor temperature, room temperature, room-to-target deviation and observed DHW time. The matched energy difference remains observational.
 
 Run `python3 replay_cycle_risk.py --days 28` to compare fixed warning rules on earlier days and the last seven completed days. `offline_validation.py --help` describes how to score a separately exported comfort prediction. These scripts do not change heating settings.
+
+Use `restore_audit.py` to check observed radiator targets after a scheduled return. For an older night, provide verified pre-night targets with `--expected`. A history observation by itself cannot identify who changed the target. Use `comfort_curve_review.py --help` to compare a proposed water curve with historical water targets and report measured comfort on the same chronological holdout. The report cannot infer the comfort outcome of a curve that was never run.

@@ -172,6 +172,20 @@ def match_days(groups):
     return pairs, {m: aggregate(ds) for m, ds in matched.items()}
 
 
+def paired_differences(pairs):
+    """Describe the signed matched-day differences without extrapolating."""
+    key = "energy_kwh_difference_advise_minus_control"
+    values = [value for row in pairs if (value := finite(row.get(key))) is not None]
+    return {
+        "paired_days": len(values),
+        "control_lower": sum(v > 0 for v in values),
+        "advise_lower": sum(v < 0 for v in values),
+        "equal": sum(v == 0 for v in values),
+        "mean_advise_minus_control_kwh": round(statistics.mean(values), 3) if values else None,
+        "range_advise_minus_control_kwh": [min(values), max(values)] if values else None,
+    }
+
+
 def expected_day_hours(day):
     """Number of local hourly starts in a calendar day, including DST days."""
     start = time.mktime(time.strptime(day, "%Y-%m-%d"))
@@ -262,6 +276,7 @@ def main():
         "groups": {m: aggregate(ds) for m, ds in groups.items()},
         "daily": daily_all,
         "matched": {"pairs": matched_pairs, "groups": matched_groups,
+                    "paired_differences": paired_differences(matched_pairs),
                     "warning": "Matched comparisons remain observational and may retain confounding."},
         "warning": "Mode exposure is inferred from run logs, which may be sparse. Weather, occupancy, tariffs, setpoints, and other interventions can confound differences. Do not interpret group differences as AI-caused savings or comfort changes."}
     print(json.dumps(output, ensure_ascii=False, indent=2))

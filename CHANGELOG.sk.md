@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.3.3] – 2026-12-28
+
+- Pridáva audit ranného návratu, rozdiely spotreby medzi spárovanými dňami, spätný test cyklovania a posúdenie krivky podľa histórie.
+
 ## [4.3.0] – 2026-12-27
 
 - Rozhranie pre bočný panel Home Assistanta poskytuje hodinovú históriu teploty vody a stav nočného režimu.
