@@ -1451,7 +1451,11 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   <h2 id="notification-title" data-i18n="spolocne.push_detail_title">Správa z kúrenia</h2>
   <div id="notification-date" class="sub"></div>
   <p id="notification-body" aria-live="polite"></p>
-  <form method="dialog"><button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button></form>
+  <p id="notification-action-status" role="status" hidden></p>
+  <form method="dialog" class="btnrow">
+    <button id="notification-confirm-window" class="btn primary" type="button" hidden data-i18n="spolocne.push_window_close">Okno zatvorené</button>
+    <button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button>
+  </form>
 </dialog>
 <script type="module" src="assets/sensor-setup.js?v=4.3.9"></script>
 <script src="assets/insights.js"></script>
@@ -4356,9 +4360,18 @@ let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTime
 
 /* prihlásenie / prvé nastavenie hesla */
 const notificationDialog = $("#notification-detail");
+const confirmWindowButton = $("#notification-confirm-window");
+const notificationActionStatus = $("#notification-action-status");
+function windowActionStatus(key) {
+  notificationActionStatus.hidden = !key;
+  notificationActionStatus.textContent = key ? t(key) : "";
+}
 async function openPushMessage() {
   const id = new URL(location.href).searchParams.get("notification");
   if (!id || !authed) return;
+  confirmWindowButton.hidden = true;
+  confirmWindowButton.disabled = false;
+  windowActionStatus(null);
   $("#notification-title").textContent = t("spolocne.push_detail_title");
   $("#notification-date").textContent = "";
   $("#notification-body").textContent = t("spolocne.push_detail_loading");
@@ -4373,6 +4386,28 @@ async function openPushMessage() {
     $("#notification-title").textContent = message.title || t("spolocne.push_detail_title");
     $("#notification-date").textContent = new Date(message.ts * 1000).toLocaleString(LOCALE);
     $("#notification-body").textContent = message.message;
+    if (message.window_confirmation === "confirmed") windowActionStatus("spolocne.push_window_confirmed");
+    if (message.window_confirmation === "available") {
+      confirmWindowButton.hidden = false;
+      confirmWindowButton.onclick = async () => {
+        confirmWindowButton.disabled = true;
+        try {
+          const result = await api("api/push/window_closed", {id: Number(id)});
+          if (!notificationDialog.open) return;
+          if (result.ok) {
+            confirmWindowButton.hidden = true;
+            windowActionStatus("spolocne.push_window_confirmed");
+          } else {
+            notificationActionStatus.hidden = false;
+            notificationActionStatus.textContent = result.error;
+          }
+        } catch (error) {
+          if (!error.auth && notificationDialog.open) windowActionStatus("spolocne.server_neodpoveda");
+        } finally {
+          confirmWindowButton.disabled = false;
+        }
+      };
+    }
   } catch (error) {
     if (!error.auth && notificationDialog.open) {
       $("#notification-body").textContent = t("spolocne.server_neodpoveda");

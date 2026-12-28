@@ -102,6 +102,11 @@ def adb(cfg):
         status TEXT, error TEXT, cost REAL);
     CREATE TABLE IF NOT EXISTS notify_log(id INTEGER PRIMARY KEY, ts INTEGER, kind TEXT, title TEXT, message TEXT, ok INTEGER, error TEXT);
     CREATE INDEX IF NOT EXISTS notify_log_ts ON notify_log(ts);
+    CREATE TABLE IF NOT EXISTS window_notification_actions(
+        notification_id INTEGER PRIMARY KEY, entity_id TEXT NOT NULL, opened_at INTEGER NOT NULL,
+        acknowledged INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS window_notification_episode
+        ON window_notification_actions(entity_id, opened_at, acknowledged);
     CREATE TABLE IF NOT EXISTS interventions(id INTEGER PRIMARY KEY, ts INTEGER, source TEXT, kind TEXT, room TEXT, text TEXT,
         status TEXT, due_ts INTEGER, result TEXT, notified INTEGER DEFAULT 0);
     CREATE INDEX IF NOT EXISTS interventions_ts ON interventions(ts);

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import common
 import contacts
+import notify
 
 
 class WindowVerification(TestCase):
@@ -17,7 +18,7 @@ class WindowVerification(TestCase):
         common.set_state(self.db, "window_repeat_min", 0)
         contacts.apply_items(self.db, [{"id": "binary_sensor.window", "name": "Window",
                                         "dc": "window", "state": "on"}], self.now)
-        self.db.execute("UPDATE contacts SET enabled=1, since=?", (self.now - 3600,))
+        self.db.execute("UPDATE contacts SET enabled=1, since=?", (self.now - 20 * 60,))
         self.db.commit()
 
     def check(self, after=0, fresh=True):
@@ -36,6 +37,33 @@ class WindowVerification(TestCase):
         self.db.execute("UPDATE contacts SET since=?", (self.now + 3600,))
         self.db.commit()
         self.check(7200)
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_twenty_minutes_even_if_regular_warning_is_later(self):
+        common.set_state(self.db, "window_notify_min", 90)
+        self.check(-60)
+        self.send.assert_not_called()
+        self.check()
+        self.assertIn("20 min", self.send.call_args.args[2])
+
+    def test_confirmation_mutes_only_the_opening_in_that_message(self):
+        eid = "binary_sensor.window"
+        self.check()
+        opening = self.send.call_args.kwargs["window"]
+        note = notify._store_notification(self.db, self.now, "okno", "Window", "Check", opening)
+        self.assertEqual(notify.read_notification(self.db, note, "user")["window_confirmation"], "available")
+        self.assertTrue(notify.confirm_window(self.db, note, "user"))
+        self.assertTrue(notify.confirm_window(self.db, note, "user"))
+        self.assertEqual(notify.read_notification(self.db, note, "user")["window_confirmation"], "confirmed")
+        common.set_state(self.db, "window_repeat_min", 1)
+        self.check(1800)
+        self.assertEqual(self.send.call_count, 1)
+        self.assertEqual(contacts.open_now(self.db, self.now + 1800)[0]["entity_id"], eid)
+        old_note = notify._store_notification(self.db, self.now, "okno", "Old", "Check", (eid, self.now - 3600))
+        self.assertFalse(notify.confirm_window(self.db, old_note, "user"))
+        self.db.execute("UPDATE contacts SET since=?", (self.now + 1800,))
+        self.db.commit()
+        self.check(3000)
         self.assertEqual(self.send.call_count, 2)
 
     def test_waits_for_recent_state(self):

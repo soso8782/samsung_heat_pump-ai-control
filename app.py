@@ -1412,7 +1412,7 @@ def session_valid(c, tok):
 
 LOOPBACK = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 USER_GET = ("/api/status", "/api/utlm", "/api/messages", "/api/push/key", "/api/push/status", "/api/push/notification", "/api/series", "/api/spotreba", "/api/naklady/odhad", "/api/tarifa", "/api/vonku", "/api/akokuri")    # čo smie rola `user` (okrem /api/auth a statických súborov)
-USER_POST = ("/api/message", "/api/user_target", "/api/utlm", "/api/tuv_boost", "/api/logout", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test", "/api/push/remove")
+USER_POST = ("/api/message", "/api/user_target", "/api/utlm", "/api/tuv_boost", "/api/logout", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test", "/api/push/remove", "/api/push/window_closed")
 NO_PERM = {"error": "Na túto akciu nemáš oprávnenie."}
 
 
@@ -2265,6 +2265,17 @@ class H(BaseHTTPRequestHandler):
             role, email = ident
             if role != "admin" and u.path not in USER_POST:   # centrálna kontrola oprávnení pre rolu `user`
                 return self.send(403, {"error": tr("srv.app.no_perm", lang)})
+            if u.path == "/api/push/window_closed":
+                notification_id = body.get("id")
+                if type(notification_id) is not int or not 1 <= notification_id <= 2**63 - 1:
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+                c = adb(cfg)
+                try:
+                    if notify.confirm_window(c, notification_id, role):
+                        return self.send(200, {"ok": True})
+                    return self.send(409, {"error": tr("spolocne.push_window_expired", lang)})
+                finally:
+                    c.close()
             if u.path == "/api/sensor_setup":
                 return self.send(*sensor_setup.assign(cfg, body, lang))
             if u.path in ("/api/mcp_key", "/api/mcp_key_revoke"):   # kľúč MCP servera (len správca)

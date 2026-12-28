@@ -234,11 +234,14 @@ def push_payload(cfg, title, message, kind, notification_id=None):
     return d
 
 
-def _store_notification(c, now, kind, title, message):
+def _store_notification(c, now, kind, title, message, window=None):
     # Commit before sending so a device can open the message as soon as it arrives.
     notification_id = c.execute(
         "INSERT INTO notify_log(ts, kind, title, message) VALUES(?,?,?,?)",
         (now, kind, title, message)).lastrowid
+    if window is not None:
+        c.execute("INSERT INTO window_notification_actions(notification_id, entity_id, opened_at) VALUES(?,?,?)",
+                  (notification_id, *window))
     c.commit()
     return notification_id
 
@@ -248,7 +251,33 @@ def read_notification(c, notification_id, role):
                     (notification_id,)).fetchone()
     if not row or (role != "admin" and row[0] not in PUSH_USER_KINDS):
         return None
-    return dict(zip(("ts", "title", "message"), row[1:]))
+    result = dict(zip(("ts", "title", "message"), row[1:]))
+    if row[0] == "okno":
+        action = c.execute(
+            "SELECT EXISTS(SELECT 1 FROM window_notification_actions AS ack "
+            "WHERE ack.entity_id=a.entity_id AND ack.opened_at=a.opened_at AND ack.acknowledged=1), "
+            "EXISTS(SELECT 1 FROM contacts WHERE entity_id=a.entity_id AND since=a.opened_at "
+            "AND enabled=1 AND state='on') "
+            "FROM window_notification_actions AS a WHERE a.notification_id=?", (notification_id,)).fetchone()
+        if action and action[0]:
+            result["window_confirmation"] = "confirmed"
+        elif action and action[1]:
+            result["window_confirmation"] = "available"
+    return result
+
+
+def confirm_window(c, notification_id, role):
+    message = read_notification(c, notification_id, role)
+    if not message or not message.get("window_confirmation"):
+        return False
+    if message["window_confirmation"] == "confirmed":
+        return True
+    updated = c.execute(
+        "UPDATE window_notification_actions AS a SET acknowledged=1 WHERE notification_id=? "
+        "AND EXISTS(SELECT 1 FROM contacts WHERE entity_id=a.entity_id AND since=a.opened_at "
+        "AND enabled=1 AND state='on')", (notification_id,))
+    c.commit()
+    return bool(updated.rowcount)
 
 
 def push_targets(c, kind=None, email=False):
@@ -360,9 +389,9 @@ def push_test(cfg, c, email, lang="sk"):
 
 
 # ---------------------------------------------------------------- hlavné rozhranie
-def event(cfg, kind, title, message, *, detail=None):
+def event(cfg, kind, title, message, *, detail=None, window=None):
     """Pošle upozornenie s predvoleným cooldownom pre daný druh."""
-    return send(cfg, title, message, kind, COOLDOWNS.get(kind, 0), detail=detail)
+    return send(cfg, title, message, kind, COOLDOWNS.get(kind, 0), detail=detail, window=window)
 
 
 def target_changed(cfg, old, new, who):
@@ -378,7 +407,7 @@ def target_changed(cfg, old, new, who):
         return False, ("%s: %s" % (type(e).__name__, e))[:300]
 
 
-def send(cfg, title, message, kind, cooldown_s=0, *, detail=None):
+def send(cfg, title, message, kind, cooldown_s=0, *, detail=None, window=None):
     """Webhook (POST {"title","message","kind"} na NOTIFY_URL, ak je nastavená) a Web Push na zariadenia podľa druhu a roly.
     Kanály sú nezávislé. Cooldown platí pre celé upozornenie. Vracia (ok, chyba); ok = aspoň jeden kanál uspel."""
     url = (cfg.get("NOTIFY_URL") or "").strip()
@@ -399,7 +428,7 @@ def send(cfg, title, message, kind, cooldown_s=0, *, detail=None):
         title = str(title or "")[:200]
         full_message = str(detail if detail is not None else message or "")[:6000]
         message = str(message or "")[:1500]
-        notification_id = _store_notification(c, now, kind, title, full_message)
+        notification_id = _store_notification(c, now, kind, title, full_message, window)
         ok, err = True, None
         if is_dry(cfg):
             print("[DRY_RUN] upozornenie [%s] %s: %s (webhook: %s, push zariadení: %d)" % (kind, title, message, "áno" if url else "nie", len(targets)), flush=True)
