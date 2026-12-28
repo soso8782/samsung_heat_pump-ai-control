@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.3.12] – 2026-12-28
+
+- Umožňuje vybrať prioritný teplomer v izbe a ostatné ponechá v záložnom poradí.
+
 ## [4.3.11] – 2026-12-28
 
 - Po 20 minútach v zimnom režime vyzve na overenie okna. Potvrdením sa stíšia upozornenia pre dané otvorenie.

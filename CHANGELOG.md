@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.12] – 2026-12-28
+
+- Let users choose the preferred thermometer in each room while keeping the other thermometers in fallback order.
+
 ## [4.3.11] – 2026-12-28
 
 - Request window verification after 20 minutes in winter mode, with an action to mute alerts for the current opening.

@@ -74,21 +74,26 @@ def assignments(cfg):
                   radiator=rad.get(r["kluc"], ""), radiator_configured=bool(cfg.get("RADIATOR_" + r["kluc"].upper())),
                   windows=windows.get(r["kluc"], []))
              for r in profile["izby"]]
-    return {"rooms": rooms, "window_states": window_states, "can_replace": True, "restart_required": profil.esp_s(profile) != S}
+    return {"rooms": rooms, "window_states": window_states, "can_replace": True, "can_prioritize": True, "restart_required": profil.esp_s(profile) != S}
 
 
 def assign(cfg, body, lang):
     key, kind, entity = (body.get(k) for k in ("room", "kind", "entity"))
     previous = body.get("previous")
+    prioritize = body.get("prioritize") is True
     if (not isinstance(key, str) or not isinstance(kind, str) or kind not in ENTITY
             or not isinstance(entity, str) or not ENTITY[kind].fullmatch(entity)):
         return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
     if previous is not None and (not isinstance(previous, str) or not ENTITY[kind].fullmatch(previous)):
         return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
+    if prioritize and (kind != "temperature" or previous is not None):
+        return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
     try:
         # A newly paired window may be visible before the contact poller sees it.
         items = contacts.fetch(cfg, lang=lang) if kind == "window" else []
-        if kind == "window":
+        if prioritize:
+            exists = True  # Membership is checked against the saved room inside the lock.
+        elif kind == "window":
             exists = any(item["id"] == entity for item in items)
         else:
             exists = any(row["id"] == entity and row["kind"] == kind for row in catalog(cfg))
@@ -103,14 +108,14 @@ def assign(cfg, body, lang):
             return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
         if kind == "temperature":
             assigned = room.get("ha", [])
-            if previous is not None and previous not in assigned:
+            if (previous is not None and previous not in assigned) or (prioritize and entity not in assigned):
                 return 409, {"error": tr("srv.sensor_setup.changed", lang)}
             if previous is not None:
                 room["ha"] = list(dict.fromkeys(entity if eid == previous else eid for eid in assigned))
             else:
                 room["ha"] = ([entity] + [eid for eid in assigned if eid != entity])[:5]
             # Reference-room control requires the existing explicit live-feed opt-in.
-            if not room["referencna"]:
+            if not prioritize and not room["referencna"]:
                 room["ha_live"] = True
             errs = profil.save(profile, lang=lang)
             if errs:

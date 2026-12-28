@@ -80,6 +80,19 @@ class SensorSetupTests(unittest.TestCase):
         room = next(r for r in data["rooms"] if r["key"] == "spalna")
         self.assertEqual(room["windows"], [new["id"]])
 
+    def test_prioritize_moves_a_saved_sensor_to_the_front_without_enabling_live_feed(self):
+        profile = profil.load()
+        room = next(r for r in profile["izby"] if r["kluc"] == "spalna")
+        room["ha"] = ["sensor.primary", "sensor.backup", "sensor.extra"]
+        self.assertEqual(profil.save(profile), [])
+        body = {"room": "spalna", "kind": "temperature", "entity": "sensor.backup", "prioritize": True}
+        with patch.object(sensor_setup, "catalog", side_effect=AssertionError("Unexpected discovery")):
+            self.assertEqual(sensor_setup.assign(self.cfg, body, "en")[0], 200)
+            self.assertEqual(sensor_setup.assign(self.cfg, dict(body, entity="sensor.other"), "en")[0], 409)
+        room = next(r for r in profil.load()["izby"] if r["kluc"] == "spalna")
+        self.assertEqual(room["ha"], ["sensor.backup", "sensor.primary", "sensor.extra"])
+        self.assertFalse(room.get("ha_live", False))
+
     def test_replace_thermometer_keeps_other_assignments(self):
         profile = profil.load()
         room = next(r for r in profile["izby"] if r["kluc"] == "spalna")

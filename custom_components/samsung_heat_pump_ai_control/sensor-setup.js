@@ -5,7 +5,7 @@ const strings = {
     search: "Hľadať podľa názvu alebo oblasti", device: "Zariadenie",
     choose: "Vyber zariadenie", save: "Priradiť", saved: "Priradenie uložené.", empty: "Žiadne zodpovedajúce zariadenia.",
     loading: "Načítavam…", failed: "Zariadenia sa nepodarilo načítať alebo uložiť.",
-    add: "Pridať", change: "Zmeniť", cancel: "Zrušiť", primary: "Prvý zdroj", backup: "Záložný zdroj",
+    add: "Pridať", change: "Zmeniť", cancel: "Zrušiť", primary: "Prioritný", prioritize: "Nastaviť ako prioritný", backup: "Záložný zdroj",
     open: "Otvorené", closed: "Zatvorené", unavailable: "Nedostupné", referenceRoom: "Riadiaca izba",
     upgradeEdit: "Na výmenu zariadenia aktualizuj server Kúrenia na verziu 4.3.9.",
     none: "Bez priradenia", restart: "Použiť zmenu teplomerov",
@@ -21,7 +21,7 @@ const strings = {
     search: "Search by name or area", device: "Device",
     choose: "Choose a device", save: "Assign", saved: "Assignment saved.", empty: "No matching devices.",
     loading: "Loading…", failed: "Could not load or save devices.",
-    add: "Add", change: "Change", cancel: "Cancel", primary: "First source", backup: "Backup source",
+    add: "Add", change: "Change", cancel: "Cancel", primary: "Preferred", prioritize: "Set as preferred", backup: "Backup source",
     open: "Open", closed: "Closed", unavailable: "Unavailable", referenceRoom: "Reference room",
     upgradeEdit: "Update the Heating server to version 4.3.9 to replace a device.",
     none: "Unassigned", restart: "Apply thermometer changes",
@@ -78,7 +78,7 @@ class HeatingSensorSetup extends HTMLElement {
       if (!Array.isArray(current.rooms) || this.data !== previous || this.edit || this.busy ||
           this.shadowRoot.activeElement?.matches("input, select, button")) return;
       if (JSON.stringify(previous.rooms) === JSON.stringify(current.rooms) &&
-          previous.restart_required === current.restart_required &&
+          previous.restart_required === current.restart_required && previous.can_prioritize === current.can_prioritize &&
           JSON.stringify(previous.window_states) === JSON.stringify(current.window_states)) return;
       this.data = {...previous, ...current};
       this.render();
@@ -108,11 +108,11 @@ class HeatingSensorSetup extends HTMLElement {
       } else {
         this.message = "";
       }
-      const result = await this.request();
-      if (!Array.isArray(result.rooms) || !Array.isArray(result.devices)) {
+      const result = await this.request(body?.prioritize ? {view: "assignments"} : undefined);
+      if (!Array.isArray(result.rooms) || (!body?.prioritize && !Array.isArray(result.devices))) {
         throw new Error(result.error === "not found" ? l.unsupported : result.error || l.failed);
       }
-      this.data = result;
+      this.data = body?.prioritize ? {...this.data, ...result} : result;
       if (body && !body.restart) {
         this.edit = null;
         this.onSave?.();
@@ -159,8 +159,11 @@ class HeatingSensorSetup extends HTMLElement {
             const detail = kind === "temperature" ? (i === 0 ? l.primary : l.backup)
               : kind === "window" && state ? (state === "on" ? l.open : state === "off" ? l.closed : l.unavailable) : "";
             return `<li><div><b>${esc(item?.name || id)}</b><small>${esc([item?.area, detail].filter(Boolean).join(" · ") || (item ? id : ""))}</small></div>
+              <div class="row-actions">
+              ${kind === "temperature" && i > 0 && this.data.can_prioritize ? `<button data-priority-room="${esc(room.key)}" data-priority-entity="${esc(id)}"
+                aria-label="${esc(l.prioritize + " " + (item?.name || id))}" ${this.busy ? "disabled" : ""}>${esc(l.prioritize)}</button>` : ""}
               <button data-room="${esc(room.key)}" data-kind="${kind}" data-previous="${esc(id)}"
-                aria-label="${esc(l.change + " " + (item?.name || id))}" ${this.busy || !this.data.can_replace ? "disabled" : ""}>${esc(l.change)}</button></li>`;
+                aria-label="${esc(l.change + " " + (item?.name || id))}" ${this.busy || !this.data.can_replace ? "disabled" : ""}>${esc(l.change)}</button></div></li>`;
           }).join("")}</ul>` : `<p class="muted">${esc(l.none)}</p>`}
           ${edit ? this.editor(edit, catalog) : ""}</div>`;
       }).join("")}</article>`;
@@ -195,6 +198,7 @@ class HeatingSensorSetup extends HTMLElement {
       .group-head strong{font-size:.88rem}.muted{margin:5px 0}
       ul{list-style:none;padding:0;margin:5px 0 0} li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
       li+li{border-top:1px solid var(--divider-color,var(--line,#71869a44))}
+      .row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
       li div{min-width:0;overflow-wrap:anywhere} li b{font-weight:550}
       small{display:block;margin-top:3px} small:empty{display:none}
       .fields{display:grid;grid-template-columns:1fr;gap:8px}
@@ -212,6 +216,10 @@ class HeatingSensorSetup extends HTMLElement {
       ${this.data?.restart_required ? `<p>${esc(l.pending)}</p><div class="actions"><button id="restart" ${this.busy ? "disabled" : ""}>${esc(l.restart)}</button></div>` : ""}
       <div class="rooms">${(this.data?.rooms || []).map(room => this.roomCard(room, catalog)).join("")}</div>`;
     root.querySelector("#load").onclick = () => this.operate();
+    root.querySelectorAll("[data-priority-entity]").forEach(button => button.onclick = () => {
+      this.operate({room: button.dataset.priorityRoom, kind: "temperature",
+        entity: button.dataset.priorityEntity, prioritize: true});
+    });
     root.querySelectorAll("[data-kind]").forEach(button => button.onclick = () => {
       this.edit = {...button.dataset};
       this.message = "";
