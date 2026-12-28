@@ -44,6 +44,38 @@ class HeatingSensorSetup extends HTMLElement {
     this.render();
   }
 
+  connectedCallback() {
+    this.syncOnFocus = () => this.syncAssignments();
+    window.addEventListener("focus", this.syncOnFocus);
+    this.syncTimer = setInterval(this.syncOnFocus, 12000);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("focus", this.syncOnFocus);
+    clearInterval(this.syncTimer);
+  }
+
+  async syncAssignments() {
+    if (!this.data || this.busy || this.syncing || document.hidden || !this.getClientRects().length ||
+        this.shadowRoot.activeElement?.matches("input, select, button")) return;
+    this.syncing = true;
+    const previous = this.data;
+    try {
+      const current = await this.request({view: "assignments"});
+      if (!Array.isArray(current.rooms) || this.data !== previous || this.busy ||
+          this.shadowRoot.activeElement?.matches("input, select, button")) return;
+      if (JSON.stringify(previous.rooms) === JSON.stringify(current.rooms) &&
+          previous.restart_required === current.restart_required) return;
+      this.data = {...previous, ...current};
+      if (!current.rooms.some(room => room.key === this.room)) this.room = current.rooms[0]?.key;
+      this.render();
+    } catch {
+      // The next check can recover without discarding the user's device list.
+    } finally {
+      this.syncing = false;
+    }
+  }
+
   async operate(body) {
     if (this.busy) return;
     this.busy = true;
@@ -98,6 +130,7 @@ class HeatingSensorSetup extends HTMLElement {
     const room = this.data?.rooms.find(item => item.key === this.room);
     const lookup = new Map((this.data?.devices || []).map(item => [item.id, item.name]));
     const assigned = room ? [room.temperature, room.radiator ? [room.radiator] : [], room.windows] : [];
+    const detailsOpen = root.querySelector("details")?.open;
     root.innerHTML = `<style>
       :host{display:block;color:inherit;margin:0 0 12px}
       section{padding:14px;border:1px solid var(--divider-color,var(--line,#71869a44));border-radius:14px}
@@ -124,7 +157,7 @@ class HeatingSensorSetup extends HTMLElement {
         <label>${esc(l.search)}<input type="search" id="search" autocomplete="off"></label>
         <label>${esc(l.device)}<select required id="entity"></select></label>
       </div><div class="actions"><button type="submit" class="primary">${esc(l.save)}</button></div></fieldset></form>
-      <details><summary>${esc(l.current)}</summary><dl>${kinds.map((kind, i) =>
+      <details ${detailsOpen ? "open" : ""}><summary>${esc(l.current)}</summary><dl>${kinds.map((kind, i) =>
         `<div><dt>${esc(l[kind])}</dt><dd>${esc(assigned[i].map(id => lookup.get(id) || id).join(", ") || l.none)}</dd></div>`).join("")}</dl></details>
       ${this.kind === "radiator" ? `<small>${esc(l.radiatorHint)}</small>` : ""}
       ${this.data.restart_required ? `<small>${esc(l.pending)}</small><div class="actions"><button id="restart" ${this.busy ? "disabled" : ""}>${esc(l.restart)}</button></div>` : ""}

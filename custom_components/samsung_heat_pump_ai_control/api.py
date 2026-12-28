@@ -68,9 +68,12 @@ class KurenieClient:
         return data if isinstance(data, list) else []
 
     async def async_sensor_setup(self, values: dict) -> dict:
-        if values:
-            return await self.async_post("/api/ha/v1/sensor_setup", values)
-        data = await self._request("GET", "/api/ha/v1/sensor_setup")
+        path = "/api/ha/v1/sensor_setup"
+        if values == {"view": "assignments"}:
+            path += "?view=assignments"
+        elif values:
+            return await self.async_post(path, values)
+        data = await self._request("GET", path)
         return data if isinstance(data, dict) else {}
 
     async def async_post(self, path: str, body: dict) -> dict[str, Any]:

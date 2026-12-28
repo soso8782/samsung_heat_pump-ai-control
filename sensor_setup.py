@@ -53,10 +53,12 @@ def overview(cfg, lang):
         devices = catalog(cfg)
     except (OSError, ValueError, KeyError):
         return 503, {"error": tr("srv.sensor_setup.unreachable", lang)}
+    return 200, dict(assignments(cfg), devices=devices)
+
+
+def assignments(cfg):
     profile = profil.load()
-    known = {row["id"] for row in devices if row["kind"] == "radiator"}
-    rad = {room: entity for entity, room in radiatory.entities(cfg).items()
-           if entity in known or cfg.get("RADIATOR_" + room.upper()) == entity}
+    rad = {room: entity for entity, room in radiatory.entities(cfg).items()}
     with closing(adb(cfg)) as db:
         groups, _ = contacts.tree(db)
     windows = {}
@@ -67,7 +69,7 @@ def overview(cfg, lang):
                   temperature=r.get("ha", []), active=bool(r.get("ha_live")),
                   radiator=rad.get(r["kluc"], ""), windows=windows.get(r["kluc"], []))
              for r in profile["izby"]]
-    return 200, {"devices": devices, "rooms": rooms, "restart_required": profil.esp_s(profile) != S}
+    return {"rooms": rooms, "restart_required": profil.esp_s(profile) != S}
 
 
 def assign(cfg, body, lang):

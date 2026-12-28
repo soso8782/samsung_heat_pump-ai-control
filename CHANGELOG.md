@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.8] – 2026-12-28
+
+- Refresh saved device assignments automatically in the web app and Home Assistant sidebar.
+
 ## [4.3.7] – 2026-12-28
 
 - Assign Home Assistant thermometers, valves and window contacts to rooms from the web app or Home Assistant sidebar.

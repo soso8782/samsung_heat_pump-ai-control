@@ -1930,6 +1930,8 @@ class H(BaseHTTPRequestHandler):
             if u.path == sensor_setup.PATH:
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
+                if p.get("view") == ["assignments"]:
+                    return self.send(200, sensor_setup.assignments(cfg))
                 return self.send(*sensor_setup.overview(cfg, lang))
             if u.path == "/api/ha/v1/history":
                 if not self.ha_api_ok(cfg):
@@ -2046,6 +2048,8 @@ class H(BaseHTTPRequestHandler):
                 import home_analysis
                 return self.send(200, home_analysis.sensors(cfg) if u.path.endswith("/sensors") else home_analysis.report(cfg))
             if u.path == "/api/sensor_setup":
+                if p.get("view") == ["assignments"]:
+                    return self.send(200, sensor_setup.assignments(cfg))
                 return self.send(*sensor_setup.overview(cfg, lang))
             if u.path == "/api/profil":
                 return self.send(200, profil_get(lang))

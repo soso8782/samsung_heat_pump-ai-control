@@ -1453,7 +1453,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   <p id="notification-body" aria-live="polite"></p>
   <form method="dialog"><button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button></form>
 </dialog>
-<script type="module" src="assets/sensor-setup.js"></script>
+<script type="module" src="assets/sensor-setup.js?v=4.3.8"></script>
 <script src="assets/insights.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -4458,7 +4458,11 @@ i18nReady.then(async () => {
   await customElements.whenDefined("heating-sensor-setup");
   $("heating-sensor-setup").configure({
     language: LANG,
-    request: body => body?.restart ? api("api/restart", {}) : api("api/sensor_setup", body),
+    request: body => {
+      if (body?.restart) return api("api/restart", {});
+      if (body?.view === "assignments") return api("api/sensor_setup?view=assignments");
+      return api("api/sensor_setup", body);
+    },
     onSave: () => { loadContacts(true).catch(() => {}); loadTemps(true).catch(() => {}); },
   });
 });
