@@ -7,6 +7,7 @@ mode observation and all observed modes agree. Results are descriptive, not a
 causal estimate of AI savings or comfort effects.
 """
 import argparse
+import bisect
 import json
 import math
 import os
@@ -58,6 +59,17 @@ def mode_at(ts, observations, max_age):
         return None
     observed_ts, mode = observations[lo - 1]
     return mode if ts - observed_ts <= max_age else None
+
+
+def stable_hour_mode(start, observations, max_age):
+    """Require the same recent mode at both ends and throughout the hour."""
+    end = start + 3599
+    mode = mode_at(start, observations, max_age)
+    if mode is None or mode != mode_at(end, observations, max_age):
+        return None
+    lo = bisect.bisect_left(observations, (start, ""))
+    hi = bisect.bisect_left(observations, (end + 1, ""))
+    return mode if all(value == mode for _, value in observations[lo:hi]) else None
 
 
 def load_hourly(path, room):
@@ -212,7 +224,15 @@ def main():
     ap.add_argument("--mode-max-age-hours", type=float, default=2.0,
                     help="maximum age of a logged mode observation used to label an hour (default 2)")
     ap.add_argument("--min-day-hours", type=int, default=24)
+    ap.add_argument("--from-date", type=lambda value: datetime.fromisoformat(value).date(),
+                    help="first local calendar day to include")
+    ap.add_argument("--to-date", type=lambda value: datetime.fromisoformat(value).date(),
+                    help="last local calendar day to include")
+    ap.add_argument("--strict-mode", action="store_true",
+                    help="require consistent recent logged mode throughout each eligible hour")
     args = ap.parse_args()
+    if args.from_date and args.to_date and args.from_date > args.to_date:
+        ap.error("--from-date must be at or before --to-date")
     if args.mode_max_age_hours <= 0 or args.min_day_hours < 1:
         ap.error("mode max age and min-day-hours must be positive")
     fields, hourly, energy = load_hourly(args.stats_db, args.room)
@@ -228,11 +248,16 @@ def main():
             continue
         # stats hourly timestamps are hour starts. Attribute at the midpoint to
         # avoid assigning an hour based on a mode observation at its endpoint.
-        mode = mode_at(int(ts + 1800), observations, args.mode_max_age_hours * 3600)
+        day = datetime.fromtimestamp(ts).date()
+        if (args.from_date and day < args.from_date) or (args.to_date and day > args.to_date):
+            continue
+        age = args.mode_max_age_hours * 3600
+        mode = (stable_hour_mode(int(ts), observations, age) if args.strict_mode
+                else mode_at(int(ts + 1800), observations, age))
         if mode is None or finite(h.get("n")) is None or h["n"] < 45:
             continue
         h["mode"] = mode
-        by_day[time.strftime("%Y-%m-%d", time.localtime(int(ts)))].append(h)
+        by_day[day.isoformat()].append(h)
         hours_with_mode += 1
     daily_all = []
     mixed_or_short = 0
@@ -263,7 +288,8 @@ def main():
                    "hours_with_recent_mode": hours_with_mode, "excluded_mixed_or_short_days": mixed_or_short,
                    "excluded_partial_or_incomplete_days": incomplete,
                    "excluded_current_day": current_excluded},
-        "definitions": {"mode_assignment": "latest logged agent.runs mode at or before each hourly midpoint, with configurable maximum age",
+        "definitions": {"mode_assignment": ("consistent recent logged mode across each hour" if args.strict_mode else
+                                            "latest logged agent.runs mode at or before each hourly midpoint, with configurable maximum age"),
                         "eligible_day": "at least min-day-hours attributed hourly rows, with one consistent mode all day",
                         "energy_column": energy, "comfort_room_column": room,
                         "comfort_metric": "mean room minus target and percent of observed room-hours below target by >0.5 C",

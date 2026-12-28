@@ -10,6 +10,11 @@ def day(date, mode, weather=2.0, comfort=0.0, dhw=20.0, energy=10.0):
 
 
 class MatchedDayTests(unittest.TestCase):
+    def test_stable_hour_rejects_temporary_switch(self):
+        observations = [(0, "control"), (1200, "advise"), (1800, "control")]
+        self.assertIsNone(cm.stable_hour_mode(0, observations, 7200))
+        self.assertEqual(cm.stable_hour_mode(3600, observations, 7200), "control")
+
     def test_signed_differences_count_both_outcomes(self):
         key = "energy_kwh_difference_advise_minus_control"
         result = cm.paired_differences([{key: 2}, {key: -3}, {key: 0}, {key: None}])

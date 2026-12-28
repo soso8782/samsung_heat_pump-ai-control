@@ -55,6 +55,26 @@ class RestoreAuditTests(unittest.TestCase):
         result = self.run_audit()
         self.assertEqual(result["rooms"][0]["status"], "missing")
 
+    def test_controller_readback_is_separate_from_history_and_post_ack(self):
+        event = {"ts": self.start + 30, "date": "2026-12-28", "room": "spalna",
+                 "target": 21.0, "confirmation": "readback_observed", "write_acknowledged": True}
+        self.con.execute("UPDATE state SET v=? WHERE k='noc_radiatory'", (json.dumps({"restore_audit": [event]}),))
+        self.con.commit()
+        result = self.run_audit()["rooms"][0]
+        self.assertEqual(result["status"], "missing")
+        self.assertEqual(result["expected_source"], "controller_audit")
+        self.assertEqual(result["controller_restore"]["confirmation"], "readback_observed")
+        self.assertTrue(result["controller_restore"]["write_acknowledged"])
+
+    def test_controller_observation_can_be_recorded_without_post_ack(self):
+        event = {"ts": self.start + 30, "date": "2026-12-28", "room": "spalna",
+                 "target": 21.0, "confirmation": "readback_observed", "write_acknowledged": False}
+        self.con.execute("UPDATE state SET v=? WHERE k='noc_radiatory'", (json.dumps({"restore_audit": [event]}),))
+        self.con.commit()
+        result = self.run_audit()["rooms"][0]["controller_restore"]
+        self.assertIsNotNone(result)
+        self.assertFalse(result["write_acknowledged"])
+
 
 if __name__ == "__main__":
     unittest.main()

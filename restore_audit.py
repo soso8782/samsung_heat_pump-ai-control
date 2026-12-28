@@ -1,7 +1,8 @@
 """Read-only timestamp audit of morning radiator restoration evidence.
 
-This reports observations in local ``rad_history`` and the latest persisted
-``noc_radiatory`` snapshot. It cannot establish which component caused a change.
+This reports local ``rad_history`` observations and the controller's bounded
+persisted restore readback records. It cannot establish which component caused
+a history observation or whether a radiator physically heated the room.
 """
 from __future__ import annotations
 
@@ -67,16 +68,24 @@ def audit(db_path, day, restore_at="07:00", grace_minutes=60, zone_name="Europe/
         if room in by_room:
             by_room[room].append((float(ts), goal))
     stored_rooms = state.get("rooms") if isinstance(state.get("rooms"), dict) else {}
+    audit_events = state.get("restore_audit") if isinstance(state.get("restore_audit"), list) else []
     results = []
     for room in rooms:
         entry = stored_rooms.get(room) if isinstance(stored_rooms.get(room), dict) else {}
         manual = bool(entry.get("manual"))
         explicit = room in (expected_targets or {})
+        room_events = [event for event in audit_events if isinstance(event, dict)
+                       and event.get("date") == day.isoformat() and event.get("room") == room]
         expected = expected_targets[room] if explicit else entry.get("original")
         try:
             expected = float(expected) if expected is not None else None
         except (TypeError, ValueError):
             expected = None
+        if expected is None and not explicit and room_events:
+            try:
+                expected = float(room_events[-1].get("target"))
+            except (TypeError, ValueError):
+                expected = None
         matches = [(ts, float(goal)) for ts, goal in by_room[room]
                    if expected is not None and goal is not None and abs(float(goal) - expected) <= TOLERANCE]
         if manual:
@@ -87,16 +96,31 @@ def audit(db_path, day, restore_at="07:00", grace_minutes=60, zone_name="Europe/
             matched = {"ts": ts, "goal": observed_goal}
         else:
             status, matched = "missing", None
+        controller_events = []
+        for event in room_events:
+            try:
+                event_target = float(event.get("target"))
+            except (TypeError, ValueError):
+                continue
+            if expected is not None and abs(event_target - expected) <= TOLERANCE:
+                controller_events.append({
+                    "ts": event.get("ts"),
+                    "target": event_target,
+                    "confirmation": "readback_observed",
+                    "write_acknowledged": bool(event.get("write_acknowledged")),
+                })
+        controller_restore = controller_events[-1] if controller_events else None
         results.append({
             "room": room,
             "status": status,
             "expected_goal": expected,
-            "expected_source": "provided" if explicit else "app_state" if expected is not None else None,
+            "expected_source": "provided" if explicit else "app_state" if entry.get("original") is not None else "controller_audit" if expected is not None else None,
             "matching_observation": matched,
             "app_last_tick": state.get("last_tick"),
             "app_active": state.get("active"),
             "manual_flag": manual,
             "history_rows_in_window": len(by_room[room]),
+            "controller_restore": controller_restore,
         })
     return {
         "date": day.isoformat(),

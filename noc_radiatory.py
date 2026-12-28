@@ -19,6 +19,9 @@ _STATE_KEY = "noc_radiatory"
 _ENTITIES = {"spalna": ("climate.spalna_radiator", "bedroom"), "detska": ("climate.detska_radiator", "kids")}
 _ENT_RE = re.compile(r"^climate\.[a-z0-9_]+$")
 _TIMEOUT = 3
+_RESTORE_AUDIT_KEY = "restore_audit"
+_RESTORE_AUDIT_MAX_EVENTS = 64
+_RESTORE_AUDIT_MAX_AGE = 90 * 24 * 60 * 60
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -36,6 +39,31 @@ def _load(c):
 
 def _save(c, obj):
     set_state(c, _STATE_KEY, json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+
+
+def _record_restore(state, now, room, entity, target, write_acknowledged):
+    """Keep a bounded record of successful HA readbacks after restoration.
+
+    A successful service POST is recorded separately from readback evidence.
+    The readback is what confirms the observed goal, while the POST result only
+    means HA returned a successful HTTP response.
+    """
+    events = state.get(_RESTORE_AUDIT_KEY)
+    if not isinstance(events, list):
+        events = []
+    cutoff = float(now) - _RESTORE_AUDIT_MAX_AGE
+    retained = [event for event in events if isinstance(event, dict)
+                and isinstance(event.get("ts"), (int, float)) and event["ts"] >= cutoff]
+    retained.append({
+        "ts": int(now),
+        "date": _today(now),
+        "room": room,
+        "entity": entity,
+        "target": round(float(target), 1),
+        "confirmation": "readback_observed",
+        "write_acknowledged": bool(write_acknowledged),
+    })
+    state[_RESTORE_AUDIT_KEY] = retained[-_RESTORE_AUDIT_MAX_EVENTS:]
 
 
 def _entity_map(cfg):
@@ -152,6 +180,7 @@ def tick(cfg, c, now, active, u):
             if entry.get("applied") is not None and abs(current - entry["applied"]) > 0.11:
                 entry.update(owned=False, manual=True)
             if not active:
+                restore_acknowledged = False
                 if entry.get("owned") and entry.get("applied") is not None:
                     if dry:
                         continue
@@ -160,8 +189,10 @@ def tick(cfg, c, now, active, u):
                     original = entry["original"]
                     if abs(current - original) > 0.11:
                         _write(cfg, entity, original)
+                        restore_acknowledged = True
                         if not _confirmed(cfg, entity, original):
                             raise OSError("radiator restore verification failed")
+                    _record_restore(state, now, room, entity, original, restore_acknowledged)
                 state["rooms"].pop(room, None)
                 continue
             if not entry:
@@ -222,4 +253,5 @@ def status(c):
         "last_tick": state.get("last_tick"),
         "rooms": state.get("rooms", {}) if isinstance(state.get("rooms"), dict) else {},
         "errors": state.get("errors", {}) if isinstance(state.get("errors"), dict) else {},
+        "restore_audit": state.get(_RESTORE_AUDIT_KEY, []) if isinstance(state.get(_RESTORE_AUDIT_KEY), list) else [],
     }

@@ -113,6 +113,40 @@ class CycleRiskTest(unittest.TestCase):
         self.put(flat, [(0, "valve", "Room"), (0, "defrost", "OFF")])
         self.assertEqual(cycle_risk.report(self.cfg, 300, 600, require_approaching=True)["signals"], [])
 
+    def test_demand_transition_water_variant_requires_past_transition_and_water_approach(self):
+        # Demand drops at t=240. At t=300 the offset has fallen by 0.4 C over
+        # five minutes, and all evidence required by the candidate is present.
+        rows = {t: {"freq": 30, "tw2": 35.0 + (t / 300) * .4, "wl": 36}
+                for t in range(0, 2101, 60)}
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF"),
+                        (0, "thermostat", "on"), (240, "thermostat", "off")])
+        result = cycle_risk.report(self.cfg, 300, 360,
+                                   require_recent_demand_off=True,
+                                   require_approaching=True)
+        self.assertEqual([s["ts"] for s in result["signals"]], [300])
+
+        # A demand-off transition after the sample cannot leak backward.
+        c = sqlite3.connect(self.path)
+        c.execute("DELETE FROM events")
+        c.commit()
+        c.close()
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF"),
+                        (0, "thermostat", "on"), (360, "thermostat", "off")])
+        result = cycle_risk.report(self.cfg, 300, 360,
+                                   require_recent_demand_off=True,
+                                   require_approaching=True)
+        self.assertEqual(result["signals"], [])
+
+    def test_demand_transition_candidate_rejects_stale_or_missing_transition(self):
+        rows = {t: {"freq": 30, "tw2": 34 + min(t, 300) * .4 / 300, "wl": 36}
+                for t in range(0, 2401, 60)}
+        self.put(rows, [(0, "valve", "Room"), (0, "defrost", "OFF"),
+                        (0, "thermostat", "on"), (0, "thermostat", "off")])
+        out = cycle_risk.report(self.cfg, 1200, 1260,
+                                require_recent_demand_off=True,
+                                require_approaching=True)
+        self.assertEqual(out["signals"], [])
+
     def test_replay_runs_each_variant_in_chronological_order_against_baseline(self):
         today = datetime.date(2025, 1, 9)
         calls = []
@@ -130,7 +164,7 @@ class CycleRiskTest(unittest.TestCase):
             result = replay_cycle_risk.replay(self.cfg, 8, today=today)
         self.assertEqual(result["day_order"], "oldest_to_newest")
         baseline_calls = [ts for options, ts in calls if options == {}]
-        trend_calls = [ts for options, ts in calls if options.get("require_approaching")]
+        trend_calls = [ts for options, ts in calls if options == {"require_approaching": True}]
         self.assertEqual(baseline_calls, sorted(baseline_calls))
         self.assertEqual(trend_calls, baseline_calls)
         self.assertIn("approaching_target", result["holdout_days"])

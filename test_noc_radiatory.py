@@ -44,7 +44,28 @@ class RadiatorTests(unittest.TestCase):
         nr.tick(self.cfg, self.db, 1800000000, True, {"bedroom": 18.0, "kids": 19.0})
         nr.tick(self.cfg, self.db, 1800000060, False, {})
         self.assertEqual(self.live, {"climate.spalna_radiator": 21.0, "climate.detska_radiator": 20.0})
-        self.assertEqual(nr.status(self.db)["rooms"], {})
+        state = nr.status(self.db)
+        self.assertEqual(state["rooms"], {})
+        self.assertEqual(len(state["restore_audit"]), 2)
+        self.assertEqual(state["restore_audit"][0]["confirmation"], "readback_observed")
+        self.assertTrue(state["restore_audit"][0]["write_acknowledged"])
+
+    def test_already_restored_target_is_observed_without_write_ack(self):
+        nr._save(self.db, {"active": True, "rooms": {"spalna": {
+            "original": 21.0, "applied": 21.0, "owned": True,
+            "entity": "climate.spalna_radiator",
+        }}})
+        nr.tick(self.cfg, self.db, 1800000060, False, {})
+        event = nr.status(self.db)["restore_audit"][0]
+        self.assertEqual(event["confirmation"], "readback_observed")
+        self.assertFalse(event["write_acknowledged"])
+        self.assertNotIn(("climate.spalna_radiator", 21.0), self.writes)
+
+    def test_restore_audit_retention_is_bounded(self):
+        state = {"restore_audit": [{"ts": 1800000000 + i, "room": "spalna"} for i in range(100)]}
+        nr._record_restore(state, 1800000200, "spalna", "climate.spalna_radiator", 21, True)
+        self.assertEqual(len(state["restore_audit"]), nr._RESTORE_AUDIT_MAX_EVENTS)
+        self.assertEqual(state["restore_audit"][-1]["target"], 21.0)
 
     def test_manual_edit_relinquishes_ownership_and_is_not_restored(self):
         nr.tick(self.cfg, self.db, 1800000000, True, {"bedroom": 18.0, "kids": 19.0})

@@ -168,6 +168,20 @@ Tests:
 python3 -m unittest test_cop test_spotreba test_vonku test_mqtt
 ```
 
+### Historical diagnostics
+
+From the application directory, use these read-only commands to inspect the local data.
+Replace the date, restore time, and room column with your installation's values.
+
+```sh
+python3 restore_audit.py agent.db 2026-12-28 --restore-at 05:30
+python3 compare_ai_modes.py --room jedalen --strict-mode
+python3 replay_cycle_risk.py --days 28
+python3 comfort_curve_suggest.py --db stats.db --room-column jedalen
+```
+
+A restore record confirms the target Home Assistant reported. The comparisons and curve suggestions describe historical observations.
+
 ## Home Assistant integration
 
 Integration **2.4.0** adds read-only heating type, mapped zone counts and night schedule mode with server **4.0.0**. [Compare NASA and Modbus options](docs/COMPATIBILITY.md).

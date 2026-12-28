@@ -154,6 +154,19 @@ Testy:
 python3 -m unittest test_cop test_spotreba test_vonku test_mqtt
 ```
 
+### Diagnostika z histórie
+
+Príkazy spusti z priečinka aplikácie. Dátum, čas ranného návratu a stĺpec miestnosti uprav podľa svojej inštalácie.
+
+```sh
+python3 restore_audit.py agent.db 2026-12-28 --restore-at 05:30
+python3 compare_ai_modes.py --room jedalen --strict-mode
+python3 replay_cycle_risk.py --days 28
+python3 comfort_curve_suggest.py --db stats.db --room-column jedalen
+```
+
+Audit potvrdzuje cieľovú teplotu hlásenú Home Assistantom. Porovnania a návrhy krivky vychádzajú z historických pozorovaní. Príkazy iba čítajú dáta.
+
 ## Integrácia do Home Assistanta
 
 Integrácia pre Home Assistant (zariadenie s entitami na sledovanie a ovládanie agenta) sa už nevyvíja v tomto repozitári,

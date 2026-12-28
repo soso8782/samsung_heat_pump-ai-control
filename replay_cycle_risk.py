@@ -16,6 +16,11 @@ VARIANTS = {
     # Uses a five-minute past-only decrease in water offset as an additional
     # filter. It is an offline candidate and does not update live settings.
     "approaching_target": {"require_approaching": True},
+    # Requires an observed heat-demand on→off transition in the previous
+    # 15 minutes plus the same five-minute past-only water approach feature.
+    "demand_transition_water": {"require_recent_demand_off": True,
+                                 "demand_transition_window_s": 900,
+                                 "require_approaching": True},
 }
 
 

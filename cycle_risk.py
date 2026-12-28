@@ -42,7 +42,8 @@ def _signal(ts, freq, tw2, wl, thermostat, *, margin=TARGET_MARGIN_C, require_de
 
 
 def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False,
-           require_approaching=False, approach_window_s=300, approach_drop_c=0.2):
+           require_approaching=False, approach_window_s=300, approach_drop_c=0.2,
+           require_recent_demand_off=False, demand_transition_window_s=900):
     """Evaluate target-proximity signals against short restarts in [a, b).
 
     Returns JSON-safe counts, minute coverage, timestamped signals, hits,
@@ -75,14 +76,22 @@ def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False,
         thermostat_events = []
         if stats.THERMOSTAT:
             prior = tc.execute("SELECT ts, new FROM events WHERE entity=? AND ts<? ORDER BY ts DESC LIMIT 1",
-                               (stats.THERMOSTAT, a)).fetchone()
+                               (stats.THERMOSTAT, a - demand_transition_window_s)).fetchone()
             thermostat_events = ([(int(prior[0]), prior[1])] if prior else []) + [
                 (int(t), n) for t, n in tc.execute(
                     "SELECT ts, new FROM events WHERE entity=? AND ts>=? AND ts<? ORDER BY ts",
-                    (stats.THERMOSTAT, a, b))]
+                    (stats.THERMOSTAT, a - demand_transition_window_s, b))]
         # Last known thermostat state as-of each minute, without future reads.
         tss = [x[0] for x in thermostat_events]
         tvals = [x[1] for x in thermostat_events]
+        demand_off_transitions = []
+        previous_demand = None
+        for event_ts, value in thermostat_events:
+            current_demand = _thermostat_demand(value)
+            if previous_demand is True and current_demand is False:
+                demand_off_transitions.append(event_ts)
+            if current_demand is not None:
+                previous_demand = current_demand
         raw_sig = []
         valve, defrost = stats._tracks(tc, a, b)
         coverage = 0
@@ -103,6 +112,10 @@ def report(cfg, a, b, *, margin=TARGET_MARGIN_C, require_demand_off=False,
                 continue
             s = _signal(ts, r["freq"], r["tw2"], r["wl"], state,
                         margin=margin, require_demand_off=require_demand_off)
+            if s and require_recent_demand_off:
+                i = bisect.bisect_right(demand_off_transitions, ts) - 1
+                if i < 0 or ts - demand_off_transitions[i] > demand_transition_window_s:
+                    s = None
             if s and require_approaching:
                 prior = by_ts.get(ts - approach_window_s)
                 if (not prior or not all(k in prior for k in ("tw2", "wl")) or

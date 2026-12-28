@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.4] – 2026-12-28
+
+- Record verified morning radiator restores across restarts. Add stricter energy matching, an offline cycle-warning variant, and historical comfort-curve suggestions.
+
 ## [4.3.3] – 2026-12-28
 
 - Add read-only morning restore audits, paired energy differences, a cycle trend replay, and a historical comfort review.
