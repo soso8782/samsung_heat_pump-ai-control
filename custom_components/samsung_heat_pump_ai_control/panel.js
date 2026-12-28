@@ -327,15 +327,23 @@ class SamsungHeatingPanel extends HTMLElement {
           <path class="flow cool" d="M498 236H334Q303 236 303 209V179Q303 164 285 164H173"/>` : ""}
         </g>
         <g fill="url(#hardware)" stroke="#7198ad" stroke-width="2">
-          <rect x="34" y="73" width="143" height="117" rx="13"/><path d="M47 190v9h19v-9m81 0v9h19v-9" fill="none"/>
-          <circle cx="94" cy="130" r="44" fill="#122636"/><circle cx="94" cy="130" r="37" fill="none" stroke-opacity=".48"/>
-          <rect x="141" y="90" width="24" height="15" rx="3" fill="#122636"/>
+          <rect x="37" y="32" width="140" height="174" rx="11"/>
+          <path d="M37 45h140M130 45v153M47 206v8h19v-8m81 0v8h19v-8" fill="none"/>
+          <rect x="140" y="56" width="25" height="12" rx="3" fill="#122636"/>
+          <path d="M143 178h19m-19 6h19m-19 6h19" fill="none" stroke-opacity=".6"/>
         </g>
-        <g class="fan ${running ? "spinning" : ""}" fill="#789aad">
-          <path id="blade" d="M94 130c-15-16-9-33 0-33 10 0 13 14 0 33Z"/>
-          <use href="#blade" transform="rotate(90 94 130)"/><use href="#blade" transform="rotate(180 94 130)"/><use href="#blade" transform="rotate(270 94 130)"/>
-          <circle cx="94" cy="130" r="6" fill="#a5c9d4"/>
-        </g>
+        <defs>
+          <path id="fan-blade" d="M0 0C-12-11-8-24 0-24 8-24 10-13 0 0Z"/>
+        </defs>
+        ${[83, 159].map(cy => `<g transform="translate(85 ${cy})">
+          <circle r="33" fill="#122636" stroke="#7198ad" stroke-width="2"/>
+          <g class="fan ${running ? "spinning" : ""}" fill="#789aad">
+            <use href="#fan-blade"/><use href="#fan-blade" transform="rotate(90)"/>
+            <use href="#fan-blade" transform="rotate(180)"/><use href="#fan-blade" transform="rotate(270)"/>
+          </g>
+          <circle r="27" fill="none" stroke="#7198ad" stroke-opacity=".45"/>
+          <circle r="4" fill="#a5c9d4"/>
+        </g>`).join("")}
         <g fill="url(#hardware)" stroke="#7198ad" stroke-width="2">
           <rect x="484" y="48" width="114" height="84" rx="12"/>
           ${floor ? `<path d="M499 81h73q10 0 10 8t-10 8h-63q-10 0-10 8t10 8h73" fill="none" stroke="#f4a489" stroke-width="4"/>`
@@ -343,7 +351,7 @@ class SamsungHeatingPanel extends HTMLElement {
           ${tank ? `<rect x="497" y="169" width="82" height="88" rx="16"/><path d="M509 224h58m-58 7h58" stroke="#61bcf1" stroke-opacity=".62"/><path d="M538 185q-12 15-12 20a12 12 0 0 0 24 0q0-5-12-20Z" fill="#61bcf1" stroke="none"/>` : ""}
         </g>
         <g font-size="16" text-anchor="middle" fill="#cee7ef">
-          <text x="105" y="224">${html(l.heatPump)}</text><text x="541" y="32">${html(l[type] || l.heatingLoop)}</text>
+          <text x="105" y="238">${html(l.heatPump)}</text><text x="541" y="32">${html(l[type] || l.heatingLoop)}</text>
           <text x="236" y="103" fill="#ffb6a1">${html(this.number(state.voda?.vystup))}</text>
           <text x="236" y="189" fill="#9cd0ff">${html(this.number(state.voda?.spiatocka))}</text>
           ${tank ? `<text x="442" y="228">${html(l.dhwShort)}</text>` : ""}
@@ -516,7 +524,7 @@ class SamsungHeatingPanel extends HTMLElement {
       .system-links button:hover{border-color:#9be9c8}.system-links span{margin-left:3px;color:#8bcbdf}
       .pipe{stroke-width:7;opacity:.38}.hot{stroke:#f58969}.cool{stroke:#5daeff}
       .flow{stroke-width:3;stroke-dasharray:3 16;animation:flow 1.35s linear infinite}
-      .flow.cool{animation-direction:reverse}.fan{transform-origin:94px 130px}.fan.spinning{animation:fan 2.4s linear infinite}
+      .flow.cool{animation-direction:reverse}.fan{transform-origin:0 0}.fan.spinning{animation:fan 2.4s linear infinite}
       @keyframes flow{to{stroke-dashoffset:-38}} @keyframes fan{to{transform:rotate(360deg)}}
       @media(prefers-reduced-motion:reduce){.flow,.fan.spinning{animation:none}}
       .phase-strip{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.phase-strip button{margin-inline-start:auto}
