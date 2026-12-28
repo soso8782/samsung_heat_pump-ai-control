@@ -326,18 +326,21 @@ def plan(cfg, c, now, base=None):
         base = run.get("base") if run else None
     out = {"state": "normal", "feature": None, "key": None, "target": None, "depth": 0.0, "reduced": False, "next_change": None,
            "next_state": None, "ramp_start": None, "lead_h": None, "rate": None, "wake": None, "note": None}
-    away = load_away(c) if am != "off" else None
+    away = load_away(c)
+    if away and away.get("src") != "vacation" and am == "off":
+        away = None
     rate = learn_rate(cfg, now)
     out["rate"] = rate
     ramp_key = get_state(c, "utlm_ramp_key", "")
     if away:
-        tgt = max(_agent().ROOM_TARGET_MIN, _half(cu["away_value"]))
+        tgt = max(_agent().ROOM_TARGET_MIN, _half(away.get("target", cu["away_value"])))
         out.update(feature="away", key="a:%s" % away["since"], target=tgt)
         until = away.get("until")
         if until:
             rise = (base - tgt) if base is not None else 1.0
             lead, _ = lead_hours(rise, rate["rate"], AWAY_LEAD_MAX_H)
-            out.update(ramp_start=int(until - lead * 3600), lead_h=round(lead, 2), wake=until)
+            ramp_start = away.get("home_start", int(until - lead * 3600))
+            out.update(ramp_start=ramp_start, lead_h=round((until - ramp_start) / 3600, 2), wake=until)
             rk = "r:a:%s" % away["since"]
             if now >= out["ramp_start"] or ramp_key == rk:
                 if now >= until:
@@ -465,12 +468,16 @@ def _tick(cfg, c, now=None):
               and get_state(c, "mode", "advise") != "off"
               and get_state(c, "season", "zima") == "zima")
     _radiatory_tick(cfg, c, now, active)
-    water = noc_voda.tick(cfg, c, now, active)
+    vacation_water = ((away or {}).get("src") == "vacation" and now < away["home_start"]
+                      and not is_dry(cfg) and not abtest.active(c)
+                      and get_state(c, "mode", "advise") != "off"
+                      and get_state(c, "season", "zima") == "zima")
+    water = noc_voda.tick(cfg, c, now, active or vacation_water)
     if active and water and not run:
         return "nočný posun vody"
     if enabled and not active and not run and not load_away(c):
         return "mimo nočného režimu"
-    if nm == "off" and am == "off" and not run:
+    if nm == "off" and am == "off" and not run and (away or {}).get("src") != "vacation":
         return "vypnuté"
     if abtest.active(c):
         return "abtest"
@@ -486,7 +493,8 @@ def _tick(cfg, c, now=None):
     if p["state"] == "ramp":
         set_state(c, "utlm_ramp_key", p["key"])
     feat = p["feature"]
-    ctrl = (feat == "night" and nm == "control") or (feat == "away" and am == "control")
+    ctrl = (feat == "night" and nm == "control") or (feat == "away" and
+            (am == "control" or (away or {}).get("src") == "vacation"))
     if p["state"] == "normal" and p.get("note") == "reduced0" and nm == "control" and not run:
         _skip(c, cfg, p["key"], tr("srv.utlm.log_bez_utlmu", lang))
     if p.get("sleep_auto") and (water or not active):

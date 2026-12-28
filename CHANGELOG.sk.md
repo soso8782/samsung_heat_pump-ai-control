@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.4.0] – 2026-12-28
+
+- Pridáva dovolenku s plánovaným návratom, odhadom dokurovania domu a voliteľným pozastavením či prihriatím TÚV v paneli Home Assistanta.
+
 ## [4.3.12] – 2026-12-28
 
 - Umožňuje vybrať prioritný teplomer v izbe a ostatné ponechá v záložnom poradí.

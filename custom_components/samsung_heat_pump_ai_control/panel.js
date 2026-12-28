@@ -1,3 +1,4 @@
+import "/samsung_heat_pump_ai_control_vacation.js?v=2.12.0";
 import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.11.0";
 
 const domain = "samsung_heat_pump_ai_control";
@@ -36,7 +37,7 @@ const labels = {
     reference: "Reference room",
     minimum: "Minimum target",
     noHistory: "No history for this measurement.",
-    title: "Samsung Heating", sensors: "Devices", overview: "Overview", night: "Night schedule", controls: "Controls",
+    title: "Samsung Heating", sensors: "Devices", vacation: "Vacation", overview: "Overview", night: "Night schedule", controls: "Controls",
     full: "Open full heating app", refresh: "Refresh", offline: "Heating server unavailable",
     loading: "Loading heating data…", empty: "No heating installation is currently loaded.",
     supply: "Supply", return: "Return", target: "Water target", outdoor: "Outside",
@@ -89,7 +90,7 @@ const labels = {
     reference: "Riadiaca izba",
     minimum: "Minimálny cieľ",
     noHistory: "Pre toto meranie nie je dostupná história.",
-    title: "Samsung kúrenie", sensors: "Zariadenia", overview: "Prehľad", night: "Nočný útlm", controls: "Ovládanie",
+    title: "Samsung kúrenie", sensors: "Zariadenia", vacation: "Preč z domu", overview: "Prehľad", night: "Nočný útlm", controls: "Ovládanie",
     full: "Otvoriť celú aplikáciu kúrenia", refresh: "Obnoviť", offline: "Server kúrenia je nedostupný",
     loading: "Načítavam údaje o kúrení…", empty: "Nie je načítaná žiadna inštalácia kúrenia.",
     supply: "Výstupná voda", return: "Spiatočka", target: "Cieľ vody", outdoor: "Vonku",
@@ -113,7 +114,7 @@ const labels = {
 
 const html = value => String(value ?? "").replace(/[&<>"']/g, c =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
-const tabs = ["overview", "night", "controls", "sensors"];
+const tabs = ["overview", "night", "controls", "sensors", "vacation"];
 const modeValues = ["off", "advise", "control"];
 
 class SamsungHeatingPanel extends HTMLElement {
@@ -259,6 +260,11 @@ class SamsungHeatingPanel extends HTMLElement {
       <button data-command="run" ${disabled}>${html(l.run)}</button>
       ${state.tuv ? `<button data-command="boost" ${disabled}>${html(l.boost)}</button>` : ""}
     </section>`;
+  }
+
+  vacation(state) {
+    return state.vacation_supported ? "<heating-vacation-panel></heating-vacation-panel>"
+      : `<section class="card">${html(this.l.upgrade)}</section>`;
   }
 
   sensors() {
@@ -594,6 +600,8 @@ class SamsungHeatingPanel extends HTMLElement {
         type: domain + "/sensor_setup", entry_id: this.selected, values: body || {},
       }),
     });
+    root.querySelector("heating-vacation-panel")?.configure(this._hass.language, values =>
+      this._hass.callWS({type: domain + "/vacation", entry_id: this.selected, values}));
     if (this.view === "overview" && entry) this.bindChart();
   }
 

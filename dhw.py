@@ -440,7 +440,8 @@ def tick(cfg, c, now=None):
         return tr("srv.dhw.t_necinny_bez", lang)
     w = ensure_window(cfg, c, now)
     boosted = get_state(c, "dhw_boosted", "0") == "1"
-    on = enabled(c)
+    import vacation
+    on = enabled(c) and not vacation.pause_dhw(c, now)
     inw = in_window(w, now)
     pending = get_state(c, "dhw_pending", "")
     if boosted and pending:

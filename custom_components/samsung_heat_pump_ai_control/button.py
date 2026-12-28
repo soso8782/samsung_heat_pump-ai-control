@@ -19,11 +19,16 @@ PARALLEL_UPDATES = 1
 class KurenieButtonDescription(ButtonEntityDescription):
     request_fn: Callable[[], tuple[str, dict]]
     requires_dhw: bool = False
+    requires_vacation: bool = False
 
 
 DESCRIPTIONS: tuple[KurenieButtonDescription, ...] = (
     KurenieButtonDescription(key="run_now", translation_key="run_now", request_fn=model.action_run_now),
     KurenieButtonDescription(key="dhw_boost", translation_key="dhw_boost", request_fn=model.action_tuv_boost, requires_dhw=True),
+    KurenieButtonDescription(key="vacation_start", translation_key="vacation_start",
+                             request_fn=lambda: ("/api/ha/v1/vacation", {"action": "start"}), requires_vacation=True),
+    KurenieButtonDescription(key="vacation_end", translation_key="vacation_end",
+                             request_fn=lambda: ("/api/ha/v1/vacation", {"action": "cancel"}), requires_vacation=True),
 )
 
 
@@ -37,7 +42,8 @@ async def async_setup_entry(
     def _discover() -> None:
         new = []
         for desc in DESCRIPTIONS:
-            if desc.key not in known and (not desc.requires_dhw or model.has_dhw(coordinator.data)):
+            if (desc.key not in known and (not desc.requires_dhw or model.has_dhw(coordinator.data))
+                    and (not desc.requires_vacation or (coordinator.data or {}).get("vacation_supported"))):
                 known.add(desc.key)
                 new.append(KurenieButton(coordinator, desc))
         if new:

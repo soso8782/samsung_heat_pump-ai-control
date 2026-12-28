@@ -209,6 +209,12 @@
       }
     },
     "button": {
+      "vacation_start": {
+        "name": "Start Vacation"
+      },
+      "vacation_end": {
+        "name": "End Vacation"
+      },
       "run_now": {
         "name": "Run agent now"
       },

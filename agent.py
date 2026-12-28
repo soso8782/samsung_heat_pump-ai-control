@@ -2211,6 +2211,8 @@ def watchdog_tick(cfg, c, wd, now=None):
     safe(chk_bezpecny)
     safe(chk_runs)
     safe(chk_credit)
+    import vacation
+    safe(lambda: vacation.prepare_dhw(cfg, c, now))
     safe(lambda: dhw.tick(cfg, c, now))
     safe(lambda: zdravie.tick(cfg, c, now, notify_))
     if zdravie.enabled(cfg):

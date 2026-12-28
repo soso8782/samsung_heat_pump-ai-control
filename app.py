@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
-import profil, predikcia, radiatory, casova_os, sensor_setup
+import profil, predikcia, radiatory, casova_os, sensor_setup, vacation
 import i18n
 import asistent, diagnostika, utlm
 import aktualizacia, energia, model_domu
@@ -1927,6 +1927,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(405, {"error": "method not allowed"}, headers=[("Allow", "POST")])
             if not u.path.startswith("/api/"):
                 return self.send(404, {"error": "not found"})
+            if u.path == vacation.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                return self.send(*vacation.handle(cfg, lang=lang))
             if u.path == sensor_setup.PATH:
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -1956,6 +1960,7 @@ class H(BaseHTTPRequestHandler):
                 profile = profil.load()
                 data = ha_api.build_state(st, int(time.time()), names=profile["esp"]["entity"])
                 data["home"] = ha_api.home_summary(profile, st.get("utlm"))
+                data["vacation_supported"] = True
                 night_schedule = ha_api.night_schedule(st.get("utlm"))
                 if night_schedule is not None:
                     data["night_schedule"] = night_schedule
@@ -2223,6 +2228,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
             if not isinstance(body, dict):
                 return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
+            if u.path == vacation.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                return self.send(*vacation.handle(cfg, body, lang))
             if u.path == sensor_setup.PATH:
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})

@@ -76,6 +76,10 @@ class KurenieClient:
         data = await self._request("GET", path)
         return data if isinstance(data, dict) else {}
 
+    async def async_vacation(self) -> dict:
+        data = await self._request("GET", "/api/ha/v1/vacation")
+        return data if isinstance(data, dict) else {}
+
     async def async_post(self, path: str, body: dict) -> dict[str, Any]:
         data = await self._request("POST", path, body)
         return data if isinstance(data, dict) else {}

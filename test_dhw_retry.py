@@ -3,10 +3,12 @@ import unittest
 from unittest import mock
 
 import dhw
+import vacation
 
 
 class RetryTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(mock.patch.object(vacation, "pause_dhw", return_value=False))
         self.state = {"dhw_base": "45", "dhw_boost_value": "47", "dhw_boosted": "1"}
         self.cfg = {"DRY_RUN": "0", "UI_LANG": "sk"}
         self.get = mock.patch.object(dhw, "get_state", side_effect=lambda c, k, default="": self.state.get(k, default))

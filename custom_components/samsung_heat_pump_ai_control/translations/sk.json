@@ -209,6 +209,12 @@
       }
     },
     "button": {
+      "vacation_start": {
+        "name": "Spustiť pobyt"
+      },
+      "vacation_end": {
+        "name": "Ukončiť pobyt"
+      },
       "run_now": {
         "name": "Spustiť agenta teraz"
       },

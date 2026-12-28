@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.4.0] – 2026-12-28
+
+- Add vacation trip scheduling, room recovery estimates, and optional hot water boost pause and preheat in the Home Assistant sidebar.
+
 ## [4.3.12] – 2026-12-28
 
 - Let users choose the preferred thermometer in each room while keeping the other thermometers in fallback order.

@@ -102,23 +102,49 @@ async def ws_sensor_setup(hass, connection, msg):
     connection.send_result(msg["id"], data)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): DOMAIN + "/vacation",
+    vol.Required("entry_id"): str,
+    vol.Required("values"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_vacation(hass, connection, msg):
+    entry = _entry(hass, msg["entry_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "Heating installation unavailable.")
+        return
+    try:
+        client = entry.runtime_data.client
+        values = msg["values"]
+        data = await (client.async_post("/api/ha/v1/vacation", values) if values else client.async_vacation())
+    except KurenieError as error:
+        connection.send_result(msg["id"], {"error": str(error)})
+        return
+    if values.get("action") in ("start", "cancel"):
+        await entry.runtime_data.async_request_refresh()
+    connection.send_result(msg["id"], data)
+
+
 async def async_setup_panel(hass):
     lock = hass.data.setdefault(INIT_KEY + "_lock", Lock())
     async with lock:
         if INIT_KEY not in hass.data:
             await hass.http.async_register_static_paths([
+                StaticPathConfig("/samsung_heat_pump_ai_control_vacation.js",
+                                 str(Path(__file__).with_name("vacation-panel.js")), False),
                 StaticPathConfig(JS_URL, str(Path(__file__).with_name("panel.js")), False),
                 StaticPathConfig("/samsung_heat_pump_ai_control_sensor_setup.js",
                                  str(Path(__file__).with_name("sensor-setup.js")), False),
             ])
-            for handler in (ws_panel, ws_history, ws_action, ws_sensor_setup):
+            for handler in (ws_panel, ws_history, ws_action, ws_sensor_setup, ws_vacation):
                 websocket_api.async_register_command(hass, handler)
             hass.data[INIT_KEY] = True
         if PANEL_PATH not in hass.data.get(frontend.DATA_PANELS, {}):
             await panel_custom.async_register_panel(
                 hass, PANEL_PATH, "samsung-heating-panel",
                 sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
-                module_url=JS_URL + "?v=2.11.0", require_admin=True,
+                module_url=JS_URL + "?v=2.12.0", require_admin=True,
             )
 
 
