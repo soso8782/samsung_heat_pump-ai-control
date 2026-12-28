@@ -44,6 +44,7 @@ async def ws_panel(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): DOMAIN + "/history",
     vol.Required("entry_id"): str,
+    vol.Optional("hours", default=24): vol.In((24, 168)),
 })
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -53,7 +54,7 @@ async def ws_history(hass, connection, msg):
         connection.send_error(msg["id"], "not_found", "Heating installation unavailable.")
         return
     try:
-        data = await entry.runtime_data.client.async_get_history()
+        data = await entry.runtime_data.client.async_get_history(msg["hours"])
     except KurenieError:
         connection.send_result(msg["id"], [])
         return
@@ -95,7 +96,7 @@ async def async_setup_panel(hass):
             await panel_custom.async_register_panel(
                 hass, PANEL_PATH, "samsung-heating-panel",
                 sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
-                module_url=JS_URL + "?v=2.7.2", require_admin=True,
+                module_url=JS_URL + "?v=2.8.0", require_admin=True,
             )
 
 

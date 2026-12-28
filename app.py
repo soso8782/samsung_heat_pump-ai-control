@@ -1929,11 +1929,18 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/ha/v1/history":
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
+                window = p.get("hours", ["24"])[0]
+                if window not in ("24", "168"):
+                    return self.send(400, {"error": tr("srv.app.neplatne_telo", lang)})
                 now = int(time.time())
                 end = now - now % 3600 + 3600
-                keys = {"tw2": "supply", "tw1": "return", "wl": "target", "vonku": "outdoor"}
-                hours = hour_stats(cfg, end - 24 * 3600, min(end, now))
-                return self.send(200, [dict(ts=row["ts"], **{label: row.get(key) for key, label in keys.items()})
+                keys = {"supply": "tw2", "return": "tw1", "target": "wl", "outdoor": "vonku",
+                        "delta": "dt", "compressor": "freq", "hotWater": "bojler", "roomTarget": "ciel",
+                        "offset": "posun"}
+                room_keys = profil.room_keys()
+                hours = hour_stats(cfg, end - int(window) * 3600, now)
+                return self.send(200, [dict(ts=row["ts"], rooms={key: row.get(key) for key in room_keys},
+                                            **{label: row.get(key) for label, key in keys.items()})
                                        for row in hours])
             if u.path == ha_api.PATH_STATE:   # integrácia Home Assistant: vlastný kľúč (Authorization: Bearer)
                 if not self.ha_api_ok(cfg):

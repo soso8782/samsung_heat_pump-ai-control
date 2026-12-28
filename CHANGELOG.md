@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.3.6] – 2026-12-28
+
+- Expand Home Assistant sidebar history to temperatures, room sensors and compressor data for 24 hours or seven days. Update the integration alongside the server to use these views.
+
 ## [4.3.5] – 2026-12-28
 
 - Open the full heating message directly from its push notification, including weekly summaries and recommendations.
