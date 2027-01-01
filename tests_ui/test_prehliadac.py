@@ -104,6 +104,10 @@ class Zber:
         if r.status < 400:
             return
         u = urlparse(r.url)
+        # The offline fixture has no HA token. Verify its error message in run_admin.
+        if (self.where == "záložka cidla" and r.request.method == "GET"
+                and u.path == "/api/sensor_setup" and not u.query and r.status == 503):
+            return
         if any(r.request.method == m and rx.match(u.path) and r.status in st for m, rx, st in ALLOWED_HTTP):
             return
         self.add("HTTP %d" % r.status, "%s %s" % (r.request.method, u.path + ("?" + u.query if u.query else "")))
@@ -240,6 +244,11 @@ class Prehliadac(unittest.TestCase):
                 visit_stats(zber, page)
             else:
                 visit_tab(zber, page, tab)
+                if tab == "cidla":
+                    with open(os.path.join(REPO, "locales", locale[:2] + ".json"), encoding="utf-8") as f:
+                        expected = json.load(f)["srv.sensor_setup.unreachable"]
+                    notice = page.locator('heating-sensor-setup [role="status"]')
+                    notice.filter(has_text=expected).wait_for(timeout=5000)
         visit_tab(zber, page, "diagnostika")
         page.wait_for_selector('#diag-hz path[data-seria="povel"]', state="attached", timeout=10000)
         self.assertTrue(page.locator('#diag-hz svg').is_visible())
