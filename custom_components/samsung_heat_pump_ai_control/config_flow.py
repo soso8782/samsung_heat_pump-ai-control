@@ -108,7 +108,7 @@ class KurenieOptionsFlow(OptionsFlow):
         entry = self.config_entry
         return KurenieClient(async_get_clientsession(self.hass), entry.data[CONF_URL], entry.data[CONF_API_KEY])
 
-    async def _remote_step(self, step, user_input, path, schema_for, encode=lambda values: values):
+    async def _remote_step(self, step, user_input, path, schema_for, encode=None):
         client = self._client()
         errors = {}
         placeholders = {"detail": ""}
@@ -122,7 +122,7 @@ class KurenieOptionsFlow(OptionsFlow):
         if schema is None:
             return self.async_abort(reason="server_upgrade")
         if user_input is not None:
-            updates = encode(user_input)
+            updates = encode(user_input, state) if encode else user_input
             try:
                 await client.async_post(path, updates)
             except KurenieAuthError:
@@ -160,11 +160,19 @@ class KurenieOptionsFlow(OptionsFlow):
                 vol.Required("bedroom", default=current["bedroom"]): self._number(15, 30),
                 vol.Required("kids", default=current["kids"]): self._number(15, 30),
             }
+            for key in ("bedroom_min", "kids_min"):
+                if key in current:
+                    hint = {"suggested_value": current[key]} if current[key] is not None else {}
+                    fields[vol.Optional(key, description=hint)] = self._number(15, 30)
             for key in ("start", "start_we", "wake", "wake_we"):
                 fields[vol.Required(key, default=current[key] + ":00")] = TimeSelector()
             return vol.Schema(fields)
 
-        def encode(values):
+        def encode(values, state):
+            values = dict(values)
+            for key in ("bedroom_min", "kids_min"):
+                if key in state["night_schedule"]:
+                    values.setdefault(key, None)
             return {key: value[:5] if key in ("start", "start_we", "wake", "wake_we")
                     else -abs(value) if key == "delta" else value
                     for key, value in values.items()}

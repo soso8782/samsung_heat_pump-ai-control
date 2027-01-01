@@ -11,7 +11,10 @@ def status(c):
 
 
 def comfort_ok(cfg, c, now):
-    return bool(utlm.room_temps(cfg, now)) and utlm.rooms_guard(cfg, c, now, 0)[0]
+    s = status(c)
+    since = s.get("started", s.get("ts")) if "applied" in s else None
+    return bool(utlm.room_temps(cfg, now)) and utlm.rooms_guard(
+        cfg, c, now, 0, night=not utlm.load_away(c), since=since)[0]
 
 
 def tick(cfg, c, now, active):
@@ -75,7 +78,7 @@ def tick(cfg, c, now, active):
         if target >= cur:
             save("paused")
             return True
-        s.update(base=cur, applied=target)
+        s.update(base=cur, applied=target, started=now)
         save("pending")
         ag.set_night_offset(cfg, target)
         save("active")

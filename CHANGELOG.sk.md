@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.5.0] – 2027-01-01
+
+- Samostatné nočné minimá pre spálňu a detskú izbu nájdeš v nastaveniach nočného útlmu. Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.
+
 ## [4.4.0] – 2026-12-28
 
 - Pridáva dovolenku s plánovaným návratom, odhadom dokurovania domu a voliteľným pozastavením či prihriatím TÚV v paneli Home Assistanta.

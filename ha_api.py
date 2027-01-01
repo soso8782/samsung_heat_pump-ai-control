@@ -269,7 +269,7 @@ def to_app_body(path, body):
 
 
 NIGHT_FIELDS = frozenset({"mode", "sleep_auto", "delta", "start", "start_we",
-                          "wake", "wake_we", "bedroom", "kids", "prec_mode", "away_value"})
+                          "wake", "wake_we", "bedroom", "kids", "bedroom_min", "kids_min", "prec_mode", "away_value"})
 
 
 def night_schedule(status):

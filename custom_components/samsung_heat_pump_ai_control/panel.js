@@ -47,6 +47,7 @@ const labels = {
     away: "Away", phase: "Current phase", next: "Next scheduled change", mode: "Mode",
     off: "Off", advise: "Advise only", control: "Control",
     sleep_auto: "Automatic radiator schedule", delta: "Reference room setback (°C)",
+    bedroom_min: "Bedroom night minimum (°C)", kids_min: "Children’s room night minimum (°C)", minimumHelp: "Leave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.",
     bedroom: "Bedroom radiator target (°C)", kids: "Children’s radiator target (°C)",
     start: "Weekday start", start_we: "Weekend start", wake: "Weekday restore", wake_we: "Weekend restore",
     upgrade: "Update the heating server to edit the schedule here.",
@@ -100,6 +101,7 @@ const labels = {
     away: "Preč z domu", phase: "Aktuálny stav", next: "Najbližšia zmena", mode: "Režim",
     off: "Vypnuté", advise: "Len radí", control: "Riadi",
     sleep_auto: "Automatický režim radiátorov", delta: "Útlm referenčnej izby (°C)",
+    bedroom_min: "Nočné minimum v spálni (°C)", kids_min: "Nočné minimum v detskej (°C)", minimumHelp: "Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.",
     bedroom: "Cieľ hlavice v spálni (°C)", kids: "Cieľ hlavice v detskej (°C)",
     start: "Začiatok v pracovný deň", start_we: "Začiatok cez víkend", wake: "Návrat v pracovný deň", wake_we: "Návrat cez víkend",
     upgrade: "Na úpravu rozvrhu tu aktualizuj server kúrenia.",
@@ -238,9 +240,12 @@ class SamsungHeatingPanel extends HTMLElement {
     if (!state.night_schedule) return info + `<p class="card">${html(l.upgrade)}</p>`;
     const n = {...state.night_schedule, ...(this.formDraft?.action === "night" ? this.formDraft.values : {})};
     const delta = Math.abs(n.delta);
+    const minima = ["bedroom_min","kids_min"].filter(k => k in state.night_schedule);
     return info + this.form("night", this.mode("mode", n.mode) +
       `<label class="checkbox"><input type="checkbox" name="sleep_auto" ${n.sleep_auto ? "checked" : ""}> ${html(l.sleep_auto)}</label>` +
       this.field("bedroom", n.bedroom, "number", 15, 30) + this.field("kids", n.kids, "number", 15, 30) +
+      minima.map(k => `<label class="field"><span>${html(l[k])}</span><input type="number" name="${k}" min="15" max="30" step="0.5" value="${html(n[k] ?? "")}"></label>`).join("") +
+      (minima.length ? `<p class="help">${html(l.minimumHelp)}</p>` : "") +
       this.field("start", n.start, "time") + this.field("start_we", n.start_we, "time") +
       this.field("wake", n.wake, "time") + this.field("wake_we", n.wake_we, "time") +
       this.field("delta", delta, "number", 0, 2) + `<p class="help">${html(l.note)}</p>`, l.night);
@@ -588,6 +593,9 @@ class SamsungHeatingPanel extends HTMLElement {
       const action = form.dataset.action;
       if (action === "night") {
         values.sleep_auto = form.elements.sleep_auto.checked;
+        for (const k of ["bedroom_min","kids_min"]) {
+          if (k in values) values[k] = values[k] === "" ? null : Number(values[k]);
+        }
         values.delta = -Number(values.delta);
       }
       if (action === "target") return this.save(action, {value: Number(values.roomTarget)});

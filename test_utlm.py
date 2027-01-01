@@ -183,7 +183,9 @@ class Noc(Base):
         now = ts(*SUN, 22, 30)
         with self.rate(1.0):
             utlm.tick(self.cfg, self.c, now)
-            self.sample(S["jedalen"], ts(2026, 11, 23, 3) - 60, 22.0)
+            for i in range(16):
+                self.sample(S["jedalen"], ts(2026, 11, 23, 3) - (15 - i) * 60, 22.0)
+            self.assertEqual(utlm.tick(self.cfg, self.c, ts(2026, 11, 23, 2, 59)), "drží")
             self.assertEqual(utlm.tick(self.cfg, self.c, ts(2026, 11, 23, 3)), "izba pod minimom")
             self.assertEqual(self.writes[-1], (23.0, "utlm"))
             utlm.tick(self.cfg, self.c, ts(2026, 11, 23, 3, 5))

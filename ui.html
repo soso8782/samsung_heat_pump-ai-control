@@ -1373,11 +1373,15 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
           <div class="form"><label for="utaway" data-i18n="nastavenia.utlm_away_value">Cieľ pri odchode (°C)</label><input id="utaway" type="number" min="15" max="30" step="0.5"></div>
           <div class="form"><label for="utha" data-i18n="nastavenia.utlm_ha">Entita prítomnosti v HA (nepovinné)</label><input id="utha" type="text" placeholder="group.rodina" maxlength="200"></div>
         </div>
+        <div id="utminima" hidden><div class="tgrid">
+          <div class="form"><label for="utbedmin" data-i18n="nastavenia.utlm_min_bed">Nočné minimum v spálni (°C)</label><input id="utbedmin" type="number" min="15" max="30" step="0.5" disabled></div>
+          <div class="form"><label for="utkidsmin" data-i18n="nastavenia.utlm_min_kids">Nočné minimum v detskej (°C)</label><input id="utkidsmin" type="number" min="15" max="30" step="0.5" disabled></div>
+        </div><p class="sub" data-i18n="nastavenia.utlm_min_info">Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.</p></div>
         <div class="form" style="margin-top:12px"><label><input id="utsleep" type="checkbox"> <span data-i18n="nastavenia.utlm_sleep">Automatický nočný režim</span></label></div>
         <p class="sub" data-i18n="nastavenia.utlm_sleep_info">Po zapnutí plán nastaví ciele spálne a detskej izby od večerného začiatku do času budenia príslušného dňa. Vyžaduje režim Riadiť. Predohrev sa nepoužíva. Pri režime firmvéru „Vypnutá“ sa posun krivky vody zníži o 1 °C, najnižšie na −2 °C. Pri režime „Posun krivky“ sa použije nastavený rozdiel cieľa referenčnej izby. Ak sú v Home Assistant nastavené radiátorové hlavice, nastavia sa aj ich ciele.</p>
         <div class="tgrid">
-          <div class="form"><label for="utsleepbed" data-i18n="nastavenia.utlm_sleep_bed">Cieľ spálne (°C)</label><input id="utsleepbed" type="number" min="15" max="30" step="0.5"></div>
-          <div class="form"><label for="utsleepkids" data-i18n="nastavenia.utlm_sleep_kids">Cieľ detskej izby (°C)</label><input id="utsleepkids" type="number" min="15" max="30" step="0.5"></div>
+          <div class="form"><label for="utsleepbed" data-i18n="nastavenia.utlm_sleep_bed">Cieľ hlavice v spálni (°C)</label><input id="utsleepbed" type="number" min="15" max="30" step="0.5"></div>
+          <div class="form"><label for="utsleepkids" data-i18n="nastavenia.utlm_sleep_kids">Cieľ hlavice v detskej (°C)</label><input id="utsleepkids" type="number" min="15" max="30" step="0.5"></div>
         </div>
         <button class="btn" type="button" id="utsleeppreset" data-i18n="nastavenia.utlm_sleep_preset">Použiť jednoduchý predvolený plán</button>
         <div class="btnrow"><button class="btn primary" type="submit" data-i18n="nastavenia.utlm_ulozit">Uložiť</button><span id="utmsg" class="sub" role="status"></span></div>
@@ -3307,12 +3311,20 @@ function renderUtlm(s) {
   }
   $("[data-i18n='nastavenia.utlm_sleep_info']").hidden=!radiatorProfile;
   const form = $("#utform"); if (!form || !u || !u.cfg) return;
+  for (const [id,key] of [["#utbedmin","spalna"],["#utkidsmin","detska"]]) {
+    const el = $(id), dayMin = s.targets?.[key]?.min;
+    el.closest(".form").hidden = el.disabled = dayMin == null;
+    el.placeholder = dayMin == null ? "" : f(dayMin,1);
+  }
+  $("#utminima").hidden = $("#utbedmin").disabled && $("#utkidsmin").disabled;
   if (!form.contains(document.activeElement) && !window.__utDirty) {
     $("#utmode").value = u.mode; $("#utprec").value = u.prec_mode; $("#utdelta").value = Math.abs(u.cfg.delta);
     $("#utstart").value = u.cfg.start; $("#utwake").value = u.cfg.wake; $("#utwakewe").value = u.cfg.wake_we;
     $("#utstartwe").value = u.cfg.start_we || u.cfg.start || "22:00";
     $("#utsleep").checked = !!u.cfg.sleep_auto;
     $("#utsleepbed").value = u.cfg.bedroom ?? 22; $("#utsleepkids").value = u.cfg.kids ?? 23;
+    $("#utbedmin").value = u.cfg.bedroom_min ?? "";
+    $("#utkidsmin").value = u.cfg.kids_min ?? "";
     $("#utaway").value = u.cfg.away_value; $("#utha").value = u.ha_pritomnost || "";
   }
   const r = u.rate, lines = [];
@@ -3361,6 +3373,8 @@ $("#utform").onsubmit = guard(async e => { e.preventDefault(); say("#utmsg", t("
   const r = await api("api/utlm", {mode: $("#utmode").value, prec_mode: $("#utprec").value, delta: -Math.abs(Number($("#utdelta").value || 0)),
     start: $("#utstart").value, start_we: $("#utstartwe").value, wake: $("#utwake").value, wake_we: $("#utwakewe").value,
     sleep_auto: PI?.kurenie==="radiatory" && $("#utsleep").checked, bedroom: $("#utsleepbed").value, kids: $("#utsleepkids").value,
+    bedroom_min: $("#utbedmin").disabled ? undefined : $("#utbedmin").value || null,
+    kids_min: $("#utkidsmin").disabled ? undefined : $("#utkidsmin").value || null,
     away_value: $("#utaway").value, ha_pritomnost: $("#utha").value.trim()});
   if (r.error) return say("#utmsg", r.error, false);
   window.__utDirty = 0; say("#utmsg", t("nastavenia.utlm_ulozene"), true); await loadStatus(); }, "#utmsg");

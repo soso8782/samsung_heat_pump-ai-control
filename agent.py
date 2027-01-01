@@ -1095,9 +1095,9 @@ def fmt(v, nd=1):
     return "-" if v is None else ("%.*f" % (nd, v))
 
 
-def targets_text(c, lang="sk"):
+def targets_text(c, lang="sk", now=None):
     """Želané minimálne teploty izieb (state.targets) ako text pre prompt aj vstup."""
-    t = get_targets(c)
+    t = get_targets(c) if now is None else utlm.current_targets(c, now)
     return "\n".join(_p("target_line", lang, room=ROOM_NAMES[k].lower(), v=i18n.dec(("%.1f" % t[k]["min"]).replace(".", ","), lang)) for k in TARGET_ROOMS)
 
 
@@ -1193,7 +1193,7 @@ def build_input(cfg, c, now, reasons=None, pre=None):
         "\n".join("- " + x for x in current_lessons(c, ml)[1]) or _p("zatial_ziadne", ml),
         "", _p("h_changes", ml), changes_text(cfg, c, lang=ml),
         "", _p("h_msgs14", ml), messages_text(c, lang=ml),
-        "", _p("h_targets", ml, ref=REF_NAME), targets_text(c, ml),
+        "", _p("h_targets", ml, ref=REF_NAME), targets_text(c, ml, now),
         "", _p("h_interv", ml), asistent.with_line(cfg, c, interventions.llm_text(c, now, ml), now, ml),
         "", _p("h_agent_changes", ml), "\n".join(actl) or _p("ziadne", ml),
         "", _p("h_prev_runs", ml), "\n".join(prevl) or _p("ziadne", ml),
@@ -1448,7 +1448,7 @@ def needs_llm(cfg, c, cur, hrs, forced=False, checks=None, now=None):
         mn = None if mn is None else -abs(mn)
         hit = pos is not None and ((mp is not None and pos >= mp - 0.05) or (mn is not None and pos <= mn + 0.05))
         cond(R("pos"), hit, R("pos_d", p=_n(pos, 1, ml), lo=_n(mn, 1, ml), hi=_n(mp, 1, ml)))
-        tg = get_targets(c)
+        tg = utlm.current_targets(c, now)
         low = [R("low_room", room=ROOM_NAMES[k].lower(), v=_n(h.get(k), 1, ml), mn=_n(tg[k]["min"], 1, ml))
                for k in TARGET_ROOMS if h.get(k) is not None and h[k] < tg[k]["min"] - 0.3 and wopen.get(k, 0) < 5]
         cond(R("lowmin"), bool(low) and not ab_b and not summer,
@@ -1493,7 +1493,7 @@ def run_once(cfg, c, mode, forced=False, reasons=None, pre=None):
         cur = meta["cur"]
         info = {}
         txt, rec["tok_in"], rec["tok_out"], rec["cost"] = call_llm(
-            cfg, prompt_for("system", hl, allowed=allowed_text(cur, hl), targets=targets_text(c, hl)), text, info=info)
+            cfg, prompt_for("system", hl, allowed=allowed_text(cur, hl), targets=targets_text(c, hl, now)), text, info=info)
         rec["model"] = info.get("model") or rec["model"]
         rec["output"] = txt
         d = parse_json(txt, hl)
@@ -2011,7 +2011,7 @@ def room_conditions(cfg, c, now):
     d, ciel = val.get(REF_ROOM), val.get("ciel")
     if d is not None and ciel is not None and abs(d - ciel) > EVENT_ROOM_DEV and REF_ROOM not in wrooms:
         out[REF_ROOM] = tr("srv.reason.rc_ref", ml, room=REF_NAME.lower(), v=_n(d, 1, ml), goal=_n(ciel, 1, ml))
-    tg = get_targets(c)
+    tg = utlm.current_targets(c, now)
     for k in TARGET_ROOMS:
         v = val.get(k)
         if v is not None and v < tg[k]["min"] - EVENT_ROOM_LOW and k not in wrooms:

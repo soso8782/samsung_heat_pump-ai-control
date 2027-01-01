@@ -46,11 +46,13 @@
       },
       "night": {
         "title": "Night schedule",
-        "description": "Select Control and enable the automatic radiator schedule to apply the two radiator targets on radiator profiles. Times use the heating server’s time zone.\n\n{detail}",
+        "description": "Select Control and enable the automatic radiator schedule to apply the two radiator targets on radiator profiles. Times use the heating server’s time zone.\n\nLeave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.\n\n{detail}",
         "data": {
           "mode": "Night schedule mode",
           "sleep_auto": "Automatic radiator schedule",
           "delta": "Reference room setback (°C)",
+          "bedroom_min": "Bedroom night minimum (°C)",
+          "kids_min": "Children’s room night minimum (°C)",
           "bedroom": "Bedroom radiator target",
           "kids": "Children’s room radiator target",
           "start": "Weekday evening start",

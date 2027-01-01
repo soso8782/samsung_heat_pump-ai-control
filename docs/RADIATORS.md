@@ -23,3 +23,7 @@ The analytics panel is read-only. A separate setting under Night setback can low
 With room regulation disabled, the app requests a water offset reduction of up to 1 °C, bounded at −2 °C and by the firmware limit. In curve-shift mode the controller uses the reference-room target instead. Restoration depends on communication and preserves manual changes.
 
 [Slovenský návod](RADIATORS.sk.md)
+
+## Night minimum temperatures (Kúrenie 4.5.0+)
+
+Night setback settings now include separate minimum temperatures for the bedroom and children’s room. Leave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.

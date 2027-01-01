@@ -15,3 +15,7 @@ Prvý import žiada posledných sedem dní. Lokálna tabuľka rad_history v agen
 - Pri zmene o 00.27 sa porovnáva 23.00 až 00.00 s 01.00 až 02.00. Hviezdička označuje súbeh ďalších zmien. Údaje môžu ovplyvniť aj počasie a TÚV.
 - Komfort je podiel platných minút, keď izba dosiahla nastavené minimum. Potrebujeme 90 % pokrytie teploty a aktívnej hlavice. Do porovnania vstupuje len nastavenie stabilné aspoň 80 % z týchto minút. Sledujú sa noci do ±2 °C od priemeru poslednej vyhodnotenej noci. Po pozorovaní dvoch rôznych nastavení sa zobrazí najnižší cieľ aspoň na úrovni minima overený v troch alebo viacerých nociach s komfortom aspoň 90 % v každej. Úspora energie tým nie je preukázaná.
 - Pri zápornom výmenníku je riziko vysoké pod rosným bodom, stredné do 2 °C nad ním. Výhľad na 15 minút predlžuje trend teplôt pri 15 minútach súvislého vykurovania, najviac o 2 °C pri nezmenenej vlhkosti. Ide o orientačný odhad. Odmrazovanie riadi čerpadlo.
+
+## Nočné minimá (Kúrenie 4.5.0+)
+
+Samostatné nočné minimá pre spálňu a detskú izbu nájdeš v nastaveniach nočného útlmu. Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.

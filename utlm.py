@@ -14,7 +14,10 @@ from common import ROOM_NAMES, REF_ROOM, S, TARGET_ROOMS, get_state, get_targets
 
 MODES = ("off", "advise", "control")
 DEFAULTS = {"delta": -1.0, "start": "22:00", "start_we": "22:00", "wake": "06:30", "wake_we": "07:30", "away_value": 19.0,
-            "sleep_auto": False, "bedroom": 22.0, "kids": 23.0}
+            "sleep_auto": False, "bedroom": 22.0, "kids": 23.0, "kids_min": None, "bedroom_min": None}
+NIGHT_LIMITS = {"spalna": "bedroom_min", "detska": "kids_min"}
+LOW_ROOM_SECONDS = 15 * 60
+MAX_SAMPLE_GAP = 90  # Collector samples each minute.
 MAX_DEPTH = 2.0                 # najväčší nočný útlm (°C)
 STEP = 0.5
 RATE_FALLBACK = 1.0             # °C/h, keď je zo záznamu menej než MIN_EVENTS udalostí
@@ -90,7 +93,7 @@ def load_cfg(c):
         if _hm(st.get(k)):
             out[k] = "%02d:%02d" % _hm(st[k])
     out["sleep_auto"] = st.get("sleep_auto") is True or st.get("sleep_auto") == 1 or st.get("sleep_auto") == "1"
-    for k in ("bedroom", "kids"):
+    for k in ("bedroom", "kids", *NIGHT_LIMITS.values()):
         try:
             v = float(st.get(k, out[k]))
             if math.isfinite(v) and 15 <= v <= 30 and abs(v * 2 - round(v * 2)) < 1e-9:
@@ -125,14 +128,17 @@ def validate_cfg(body, cur, lang="sk"):
             if not hm:
                 return tr("srv.utlm.zly_cas", lang), None
             new[k] = "%02d:%02d" % hm
-    for k in ("bedroom", "kids"):
+    for k in ("bedroom", "kids", *NIGHT_LIMITS.values()):
+        if k in NIGHT_LIMITS.values() and k in body and body[k] in (None, ""):
+            new[k] = None
+            continue
         if body.get(k) is not None:
             try:
                 v = float(str(body[k]).replace(",", "."))
             except ValueError:
-                return tr("srv.utlm.zla_prec", lang), None
+                return tr("srv.utlm.night_temperature", lang), None
             if not math.isfinite(v) or not 15 <= v <= 30 or abs(v * 2 - round(v * 2)) > 1e-9:
-                return tr("srv.utlm.zla_prec", lang), None
+                return tr("srv.utlm.night_temperature", lang), None
             new[k] = _half(v)
     if body.get("away_value") is not None:
         try:
@@ -419,12 +425,57 @@ def _write(cfg, c, value, reason, lang):
         return str(e)
 
 
-def rooms_guard(cfg, c, now, depth):
-    """Žiadna izba nesmie klesnúť pod svoje profilové minimum. Vracia (ok, kľúč izby alebo None)."""
-    mins = get_targets(c)
+def night_targets(c):
+    targets = get_targets(c)
+    schedule = load_cfg(c)
+    for room, field in NIGHT_LIMITS.items():
+        if room in targets and schedule[field] is not None:
+            targets[room]["min"] = schedule[field]
+    return targets
+
+
+def current_targets(c, now):
+    """Live agent advice follows the night limits. Historical summaries keep the profile."""
+    if (mode(c) == "control" and not load_away(c) and not abtest.active(c)
+            and get_state(c, "mode", "advise") != "off" and get_state(c, "season", "zima") == "zima"):
+        schedule = load_cfg(c)
+        run = load_run(c) or {}
+        if schedule["sleep_auto"]:
+            if sleep_window(schedule, now):
+                return night_targets(c)
+        elif run.get("feature") == "night" and not run.get("ovr") and run.get("key", "").startswith("n:"):
+            return night_targets(c)
+    return get_targets(c)
+
+
+def _continuously_cold(cfg, room, minimum, since, now):
+    """Check actual observation span across restarts. A gap or recovery breaks the streak."""
+    if now - since < LOW_ROOM_SECONDS:
+        return False
+    try:
+        samples = tcq(cfg, "SELECT ts, value FROM samples WHERE entity=? AND ts>=? AND ts<=? ORDER BY ts DESC",
+                      (S[room], max(since, now - LOW_ROOM_SECONDS - 2 * MAX_SAMPLE_GAP), now))
+    except Exception:
+        return False
+    previous = now
+    for ts, value in samples:
+        if (previous - ts > MAX_SAMPLE_GAP or not isinstance(value, (int, float))
+                or not math.isfinite(value) or value >= minimum - 1e-9):
+            break
+        if samples[0][0] - ts >= LOW_ROOM_SECONDS:
+            return True
+        previous = ts
+    return False
+
+
+def rooms_guard(cfg, c, now, depth, *, night=False, since=None):
+    """Keep immediate preflight checks. Only active night setbacks have a grace period."""
+    mins = night_targets(c) if night else get_targets(c)
     for r, t in room_temps(cfg, now).items():
         mn = (mins.get(r) or {}).get("min")
         if mn is not None and t - depth < mn - 1e-9:
+            if night and since is not None and not _continuously_cold(cfg, r, mn, since, now):
+                continue
             return False, r
     return True, None
 
@@ -558,7 +609,7 @@ def _hold(cfg, c, now, lang, p, run, cur):
             _log(c, cfg, tr("srv.utlm.log_rucne", hl))
             return "ručná zmena"
         if feat == "night":
-            ok, room = rooms_guard(cfg, c, now, 0.0)
+            ok, room = rooms_guard(cfg, c, now, 0.0, night=True, since=run.get("ts", 0))
             if not ok:
                 err = _write(cfg, c, run["base"], reason, lang)
                 if err:
@@ -578,7 +629,7 @@ def _hold(cfg, c, now, lang, p, run, cur):
     if tgt >= base - 1e-9 or p["depth"] <= 0 and feat == "night":
         return _skip(c, cfg, key, tr("srv.utlm.log_bez_utlmu", hl) if p.get("note") == "reduced0" else tr("srv.utlm.log_uz_nizko", hl))
     if feat == "night":
-        ok, room = rooms_guard(cfg, c, now, 0.0 if p.get("sleep_auto") else depth)
+        ok, room = rooms_guard(cfg, c, now, 0.0 if p.get("sleep_auto") else depth, night=True)
         if not ok:
             return _skip(c, cfg, key, tr("srv.utlm.log_izba_skip", hl, room=ROOM_NAMES.get(room, room)))
     err = _write(cfg, c, tgt, reason, lang)

@@ -144,7 +144,7 @@ async def async_setup_panel(hass):
             await panel_custom.async_register_panel(
                 hass, PANEL_PATH, "samsung-heating-panel",
                 sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
-                module_url=JS_URL + "?v=2.12.0", require_admin=True,
+                module_url=JS_URL + "?v=2.13.0", require_admin=True,
             )
 
 

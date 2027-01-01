@@ -575,7 +575,10 @@ def utlm_post(cfg, body, role, lang="sk"):
                 if len(ents) > 5 or any(not utlm.ENT_RE.match(e) for e in ents):
                     return 400, {"error": tr("srv.utlm.zla_entita", lang)}
                 cfg_upd["HA_PRITOMNOST"] = ",".join(ents)
-            if not upd and not cfg_upd and new == utlm.load_cfg(c) and not any(body.get(k) is not None for k in ("delta", "start", "wake", "wake_we", "away_value", "sleep_auto", "start_we", "bedroom", "kids")):
+            if not upd and not cfg_upd and new == utlm.load_cfg(c) and not any(
+                body.get(k) is not None or (k in utlm.NIGHT_LIMITS.values() and k in body)
+                for k in utlm.DEFAULTS
+            ):
                 return 400, {"error": tr("srv.app.nic_na_ulozenie", lang)}
             utlm.save_cfg_state(c, new)
             for k, v in upd.items():
@@ -1963,6 +1966,9 @@ class H(BaseHTTPRequestHandler):
                 data["vacation_supported"] = True
                 night_schedule = ha_api.night_schedule(st.get("utlm"))
                 if night_schedule is not None:
+                    for room, field in utlm.NIGHT_LIMITS.items():
+                        if room not in st["targets"]:
+                            night_schedule.pop(field, None)
                     data["night_schedule"] = night_schedule
                     runtime = st["utlm"]
                     radiator_state = runtime.get("radiators") or {}
