@@ -46,10 +46,11 @@
       },
       "night": {
         "title": "Nočný útlm",
-        "description": "Vyber Riadi a zapni automatický režim radiátorov. Pre radiátorový profil vyber jednotlivé hlavice v záložke Hlavice. Časy platia v časovom pásme servera kúrenia.\n\nPrázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.\n\n{detail}",
+        "description": "Iba hlavice zníži ciele vybraných hlavíc bez zmeny cieľa domu alebo posunu vody. Celý dom upraví len reguláciu kúrenia. Kombinovaný režim urobí oboje. Vyber Riadi a zapni automatický režim radiátorov. Pre radiátorový profil vyber jednotlivé hlavice v záložke Hlavice. Časy platia v časovom pásme servera kúrenia.\n\nPrázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.\n\n{detail}",
         "data": {
           "mode": "Režim nočného útlmu",
-          "sleep_auto": "Automatický režim radiátorov",
+          "night_scope": "Rozsah automatického útlmu",
+          "sleep_auto": "Automatický nočný režim",
           "delta": "Útlm referenčnej izby (°C)",
           "bedroom_min": "Nočné minimum v spálni (°C)",
           "kids_min": "Nočné minimum v detskej (°C)",
@@ -234,6 +235,9 @@
     }
   },
   "selector": {
+    "night_scope": {
+      "options": {"combined": "Kombinovaný", "valves": "Iba hlavice", "house": "Celý dom"}
+    },
     "control_mode": {
       "options": {
         "off": "Vypnuté",

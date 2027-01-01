@@ -268,7 +268,7 @@ def to_app_body(path, body):
     return body
 
 
-NIGHT_FIELDS = frozenset({"mode", "sleep_auto", "delta", "start", "start_we",
+NIGHT_FIELDS = frozenset({"mode", "sleep_auto", "night_scope", "delta", "start", "start_we",
                           "wake", "wake_we", "bedroom", "kids", "bedroom_min", "kids_min", "prec_mode", "away_value"})
 
 

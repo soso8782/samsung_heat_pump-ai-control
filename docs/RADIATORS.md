@@ -33,3 +33,9 @@ Night setback settings now include separate minimum temperatures for the bedroom
 In **Radiator valves** in the heating app or Home Assistant sidebar panel, select **Include in schedule**, enter a night target and save each valve. New valves start outside the schedule. Set the shared times and enable automatic control in Night settings. The schedule lowers targets in heating mode only. It leaves switched-off valves off. Morning restoration and removing a valve from the schedule respect manual changes. Room minima below the cards protect comfort even in rooms without valves.
 
 Use **Live controls** for temperature and mode. **Device settings** shows supported options and readings from Home Assistant. Confirm each immediate command separately. Assign missing valves under Sensors or Devices. A device’s own program may override the shared schedule.
+
+## Night schedule scope (Kúrenie 4.7.0+, HA 2.15.0+)
+
+Choose the automatic night schedule scope in **Radiator valves** or night settings. **Valves only** changes selected radiator targets. **Whole house** adjusts only the house target or heating water offset, depending on heat pump regulation. **Combined** preserves the previous behavior and controls both.
+
+Select Control and enable the automatic night schedule. Switching during the night restores the previous settings for controls leaving the schedule, unless changed manually. With automatic scheduling unchecked, the classic house setback applies. Vacation mode is independent.

@@ -4,6 +4,7 @@ const sk = {
   empty:"Nenašli sa žiadne hlavice. Priraď ich v časti Čidlá alebo Zariadenia.",
   fail:"Hlavice sa nepodarilo načítať. Skontroluj pripojenie a verziu Kúrenia (4.6.0+).",
   saved:"Uložené", pending:"Príkaz odoslaný. Zmenu zatiaľ nevidno v Home Assistante.", sent:"Príkaz odoslaný.",
+  scope: "Rozsah automatického útlmu", combined: "Kombinovaný", valves: "Iba hlavice", house: "Celý dom", scopeInfo: "Iba hlavice zníži ciele vybraných hlavíc bez zmeny cieľa domu alebo posunu vody. Celý dom upraví len reguláciu kúrenia. Kombinovaný režim urobí oboje.",
   active:"Nočný režim prebieha", ready:"Nočný plán zapnutý", stopped:"Automatický plán je vypnutý. V nastaveniach nočného útlmu zapni Riadiť a automatický plán.",
   weekdays:"Pracovné dni", weekend:"Víkend", night:"Nočný režim", include:"Zaradiť do plánu", nightGoal:"Nočný cieľ (°C)",
   hint:"Plán iba znižuje cieľ v režime kúrenia. Vypnuté hlavice nezapína. Ráno obnoví pôvodný cieľ, ak si ho medzitým nezmenil.",
@@ -22,6 +23,7 @@ const en = {
   title:"Radiator valves",jump:"Choose a room",refresh:"Refresh",loading:"Loading…",save:"Save",apply:"Apply",run:"Run",
   empty:"No valves found. Assign them under Sensors or Devices.",fail:"Cannot load valves. Check the connection and heating server version (4.6.0+).",
   saved:"Saved",pending:"Command sent. Home Assistant has not confirmed the change yet.",sent:"Command sent.",
+  scope: "Automatic setback scope", combined: "Combined", valves: "Valves only", house: "Whole house", scopeInfo: "Valves only lowers selected radiator targets without changing the house target or water offset. Whole house adjusts central heating only. Combined applies both.",
   active:"Night schedule active", ready:"Night schedule enabled", stopped:"Automatic schedule off. Enable Control and the automatic schedule in Night settings.",
   weekdays:"Weekdays",weekend:"Weekend",night:"Night schedule",include:"Include in schedule",nightGoal:"Night target (°C)",
   hint:"The schedule only lowers targets in heating mode. It leaves switched-off valves off and restores previous targets in the morning unless changed manually.",
@@ -98,6 +100,9 @@ class HeatingValves extends HTMLElement {
     root.innerHTML=`<style>${css}</style><header><h2>${l.title} ${d?"· "+d.devices.length:""}</h2><button id="refresh">${l.refresh}</button></header>
       <p role="status" class="${error?"warn":""}">${esc(message)}</p>`+(d?`
       <section><strong>☾ ${d.active?l.active:d.automatic?l.ready:l.stopped}</strong>
+      ${d.night_scope?`<form data-scope><label>${l.scope}<select name="scope">${["combined","valves","house"].map(v =>
+        `<option value="${v}" ${d.night_scope===v?"selected":""}>${l[v]}</option>`).join("")}</select></label>
+        <button class="primary">${l.save}</button></form><p>${l.scopeInfo}</p>`:""}
       <div class="row"><small>${l.weekdays} ${esc(s.start)} – ${esc(s.wake)}</small><small>${l.weekend} ${esc(s.start_we)} – ${esc(s.wake_we)}</small></div>
       <p>${l.hint} ${l.notice}</p>${d.dry?`<p class="warn">${l.dry}</p>`:""}</section>
       <select id="jump" aria-label="${l.jump}"><option value="">${l.jump}</option>
@@ -114,6 +119,7 @@ class HeatingValves extends HTMLElement {
     root.querySelectorAll("form").forEach(form=>form.onsubmit=e=>{
       e.preventDefault();
       const f=form.elements, k=form.dataset;
+      if(k.scope!=null)return this.load({action:"scope",value:f.scope.value});
       if(k.min!=null)return this.load({action:"minimum",room:d.rooms[k.min].key,value:f.minimum.value===""?null:Number(f.minimum.value)});
       if(k.night!=null)return this.load({action:"night",entity:d.devices[k.night].entity,enabled:f.enabled.checked,goal:Number(f.goal.value)});
       const row=d.devices[k.i],field=row.fields[k.j];

@@ -1380,6 +1380,14 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
           <div class="form"><label for="utkidsmin" data-i18n="nastavenia.utlm_min_kids">Nočné minimum v detskej (°C)</label><input id="utkidsmin" type="number" min="15" max="30" step="0.5" disabled></div>
         </div><p class="sub" data-i18n="nastavenia.utlm_min_info">Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.</p></div>
         <div class="form" style="margin-top:12px"><label><input id="utsleep" type="checkbox"> <span data-i18n="nastavenia.utlm_sleep">Automatický nočný režim</span></label></div>
+        <div class="form"><label for="utscope" data-i18n="nastavenia.utlm_scope">Rozsah automatického útlmu</label>
+          <select id="utscope">
+            <option value="combined" data-i18n="nastavenia.utlm_scope_combined">Kombinovaný</option>
+            <option value="valves" data-i18n="nastavenia.utlm_scope_valves">Iba hlavice</option>
+            <option value="house" data-i18n="nastavenia.utlm_scope_house">Celý dom</option>
+          </select>
+          <p class="sub" data-i18n="nastavenia.utlm_scope_info">Rozsah automatického útlmu</p>
+        </div>
         <p class="sub" data-i18n="nastavenia.utlm_sleep_info">Po zapnutí plán nastaví ciele vybraných hlavíc (záložka Hlavice) od večerného začiatku do času budenia príslušného dňa. Vyžaduje režim Riadiť. Predohrev sa nepoužíva. Pri režime firmvéru „Vypnutá“ sa posun krivky vody zníži o 1 °C, najnižšie na −2 °C. Pri režime „Posun krivky“ sa použije nastavený rozdiel cieľa referenčnej izby. Ak sú v Home Assistant nastavené radiátorové hlavice, nastavia sa aj ich ciele.</p>
         <div class="tgrid">
           <div class="form"><label for="utsleepbed" data-i18n="nastavenia.utlm_sleep_bed">Cieľ hlavice v spálni (°C)</label><input id="utsleepbed" type="number" min="15" max="30" step="0.5"></div>
@@ -1464,7 +1472,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     <button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button>
   </form>
 </dialog>
-<script type="module" src="assets/valves.js?v=4.6.0"></script>
+<script type="module" src="assets/valves.js?v=4.7.0"></script>
 <script type="module" src="assets/sensor-setup.js?v=4.3.12"></script>
 <script src="assets/insights.js"></script>
 <script>
@@ -3310,7 +3318,7 @@ function renderUtlm(s) {
     if (on && u.prec_mode === "advise" && !$("#awaymsg").textContent) $("#awaymsg").textContent = tr("prehlad.utlm_len_radi");
   }
   const radiatorProfile = !PI || PI.kurenie==="radiatory";
-  for(const id of ["utsleep","utsleepbed","utsleepkids","utsleeppreset"]){
+  for(const id of ["utsleep","utscope","utsleepbed","utsleepkids","utsleeppreset"]){
     const el=$("#"+id); (el.closest(".form:not(form)")||el).hidden=!radiatorProfile;
   }
   $("[data-i18n='nastavenia.utlm_sleep_info']").hidden=!radiatorProfile;
@@ -3326,6 +3334,7 @@ function renderUtlm(s) {
     $("#utstart").value = u.cfg.start; $("#utwake").value = u.cfg.wake; $("#utwakewe").value = u.cfg.wake_we;
     $("#utstartwe").value = u.cfg.start_we || u.cfg.start || "22:00";
     $("#utsleep").checked = !!u.cfg.sleep_auto;
+    $("#utscope").value = u.cfg.night_scope || "combined";
     $("#utsleepbed").value = u.cfg.bedroom ?? 22; $("#utsleepkids").value = u.cfg.kids ?? 23;
     $("#utbedmin").value = u.cfg.bedroom_min ?? "";
     $("#utkidsmin").value = u.cfg.kids_min ?? "";
@@ -3377,6 +3386,7 @@ $("#utsleeppreset").onclick = () => { $("#utsleep").checked = true; $("#utmode")
 $("#utform").onsubmit = guard(async e => { e.preventDefault(); say("#utmsg", t("spolocne.ukladam"));
   const r = await api("api/utlm", {mode: $("#utmode").value, prec_mode: $("#utprec").value, delta: -Math.abs(Number($("#utdelta").value || 0)),
     start: $("#utstart").value, start_we: $("#utstartwe").value, wake: $("#utwake").value, wake_we: $("#utwakewe").value,
+    night_scope: $("#utscope").value,
     sleep_auto: PI?.kurenie==="radiatory" && $("#utsleep").checked, bedroom: $("#utsleepbed").value, kids: $("#utsleepkids").value,
     bedroom_min: $("#utbedmin").disabled ? undefined : $("#utbedmin").value || null,
     kids_min: $("#utkidsmin").disabled ? undefined : $("#utkidsmin").value || null,

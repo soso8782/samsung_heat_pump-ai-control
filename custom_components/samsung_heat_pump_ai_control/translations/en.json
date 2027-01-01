@@ -46,10 +46,11 @@
       },
       "night": {
         "title": "Night schedule",
-        "description": "Select Control and enable the automatic radiator schedule for radiator profiles. Choose individual valves in the Radiator valves tab. Times use the heating server’s time zone.\n\nLeave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.\n\n{detail}",
+        "description": "Valves only lowers selected radiator targets without changing the house target or water offset. Whole house adjusts central heating only. Combined applies both. Select Control and enable the automatic radiator schedule for radiator profiles. Choose individual valves in the Radiator valves tab. Times use the heating server’s time zone.\n\nLeave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.\n\n{detail}",
         "data": {
           "mode": "Night schedule mode",
-          "sleep_auto": "Automatic radiator schedule",
+          "night_scope": "Automatic setback scope",
+          "sleep_auto": "Automatic night schedule",
           "delta": "Reference room setback (°C)",
           "bedroom_min": "Bedroom night minimum (°C)",
           "kids_min": "Children’s room night minimum (°C)",
@@ -234,6 +235,9 @@
     }
   },
   "selector": {
+    "night_scope": {
+      "options": {"combined": "Combined", "valves": "Valves only", "house": "Whole house"}
+    },
     "control_mode": {
       "options": {
         "off": "Off",

@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.7.0] – 2027-01-01
+
+- Choose the automatic night schedule scope in **Radiator valves** or night settings. **Valves only** changes selected radiator targets. **Whole house** adjusts only the house target or heating water offset, depending on heat pump regulation. **Combined** preserves the previous behavior and controls both.
+
 ## [4.6.0] – 2027-01-01
 
 - Manage radiator valves and their device controls, opt individual rooms into the shared night schedule and set night minima for rooms with a daytime minimum.

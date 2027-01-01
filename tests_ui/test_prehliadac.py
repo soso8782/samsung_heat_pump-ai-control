@@ -326,7 +326,7 @@ class Prehliadac(unittest.TestCase):
                     row["fields"][0]["value"] = actions[-1]["value"]
                     route.fulfill(json={"ok": True})
                 else:
-                    route.fulfill(json={"rooms": [], "schedule": {}, "devices": [row]})
+                    route.fulfill(json={"rooms": [], "night_scope": "combined", "schedule": {}, "devices": [row]})
 
             page.route("**/api/radiator_valves", valves)
             visit_tab(zber, page, "hlavice")
@@ -336,6 +336,10 @@ class Prehliadac(unittest.TestCase):
             live.locator("input").fill("21.5")
             live.locator("button").click()
             page.locator("heating-valves [role=status]").filter(has_text="Uložené").wait_for(timeout=5000)
+            page.locator('heating-valves select[name=scope]').select_option("house")
+            page.locator('heating-valves form[data-scope] button').click()
+            page.wait_for_function("document.querySelector('heating-valves').busy === false")
+            self.assertEqual(actions.pop(), dict(action="scope", value="house"))
             self.assertEqual(actions, [dict(action="control", entity="climate.office",
                                             field="temperature", value=21.5)])
             self.assertEqual(zber.problems, [])
@@ -363,7 +367,7 @@ class Prehliadac(unittest.TestCase):
                 const state = {
                   voda: {vystup: 36, spiatocka: 31},
                   izby: [{kluc: 'spalna', nazov: 'Spálňa', teplota: 22}],
-                  night_schedule: {mode: 'control', sleep_auto: true, delta: -.5, bedroom: 22,
+                  night_schedule: {mode: 'control', sleep_auto: true, night_scope: 'combined', delta: -.5, bedroom: 22,
                     kids: 22, kids_min: 22, bedroom_min: 21, start: '22:00', start_we: '22:00', wake: '05:30', wake_we: '06:00'},
                   night_state: {phase: 'night'}
                 };
@@ -394,6 +398,7 @@ class Prehliadac(unittest.TestCase):
             self.assertTrue(page.get_by_text("Nočný útlm prebieha").is_visible())
             field = page.locator("input[name=kids]")
             self.assertEqual(field.input_value(), "22")
+            page.locator("select[name=night_scope]").select_option("valves")
             field.fill("22.5")
             page.locator("input[name=kids_min]").fill("21.5")
             page.locator("input[name=bedroom_min]").fill("")
@@ -401,6 +406,7 @@ class Prehliadac(unittest.TestCase):
             page.wait_for_function("window.lastAction?.values.kids === '22.5'")
             page.get_by_text("Uložené do aplikácie kúrenia.").wait_for()
             self.assertEqual(field.input_value(), "22.5")
+            self.assertEqual(page.evaluate("window.lastAction.values.night_scope"), "valves")
             self.assertEqual(page.evaluate("window.lastAction.values.kids_min"), 21.5)
             self.assertIsNone(page.evaluate("window.lastAction.values.bedroom_min"))
             self.assertEqual(page.locator("input[name=kids_min]").input_value(), "21.5")

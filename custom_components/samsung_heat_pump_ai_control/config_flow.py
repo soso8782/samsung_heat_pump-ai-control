@@ -160,6 +160,9 @@ class KurenieOptionsFlow(OptionsFlow):
                 vol.Required("bedroom", default=current["bedroom"]): self._number(15, 30),
                 vol.Required("kids", default=current["kids"]): self._number(15, 30),
             }
+            if "night_scope" in current:
+                fields[vol.Required("night_scope", default=current["night_scope"])] = SelectSelector(
+                    SelectSelectorConfig(options=["combined", "valves", "house"], translation_key="night_scope"))
             for key in ("bedroom_min", "kids_min"):
                 if key in current:
                     hint = {"suggested_value": current[key]} if current[key] is not None else {}

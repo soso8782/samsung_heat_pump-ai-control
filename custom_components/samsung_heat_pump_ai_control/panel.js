@@ -46,7 +46,8 @@ const labels = {
     normal: "Daytime", ramp: "Morning recovery", nightActive: "Night setback active",
     away: "Away", phase: "Current phase", next: "Next scheduled change", mode: "Mode",
     off: "Off", advise: "Advise only", control: "Control",
-    sleep_auto: "Automatic radiator schedule", delta: "Reference room setback (°C)",
+    night_scope: "Automatic setback scope", combined: "Combined", valvesOnly: "Valves only", house: "Whole house", scopeInfo: "Valves only lowers selected radiator targets without changing the house target or water offset. Whole house adjusts central heating only. Combined applies both.",
+    sleep_auto: "Automatic night schedule", delta: "Reference room setback (°C)",
     bedroom_min: "Bedroom night minimum (°C)", kids_min: "Children’s room night minimum (°C)", minimumHelp: "Leave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.",
     bedroom: "Bedroom radiator target (°C)", kids: "Children’s radiator target (°C)",
     start: "Weekday start", start_we: "Weekend start", wake: "Weekday restore", wake_we: "Weekend restore",
@@ -100,7 +101,8 @@ const labels = {
     normal: "Denný režim", ramp: "Ranný nábeh", nightActive: "Nočný útlm prebieha",
     away: "Preč z domu", phase: "Aktuálny stav", next: "Najbližšia zmena", mode: "Režim",
     off: "Vypnuté", advise: "Len radí", control: "Riadi",
-    sleep_auto: "Automatický režim radiátorov", delta: "Útlm referenčnej izby (°C)",
+    night_scope: "Rozsah automatického útlmu", combined: "Kombinovaný", valvesOnly: "Iba hlavice", house: "Celý dom", scopeInfo: "Iba hlavice zníži ciele vybraných hlavíc bez zmeny cieľa domu alebo posunu vody. Celý dom upraví len reguláciu kúrenia. Kombinovaný režim urobí oboje.",
+    sleep_auto: "Automatický nočný režim", delta: "Útlm referenčnej izby (°C)",
     bedroom_min: "Nočné minimum v spálni (°C)", kids_min: "Nočné minimum v detskej (°C)", minimumHelp: "Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.",
     bedroom: "Cieľ hlavice v spálni (°C)", kids: "Cieľ hlavice v detskej (°C)",
     start: "Začiatok v pracovný deň", start_we: "Začiatok cez víkend", wake: "Návrat v pracovný deň", wake_we: "Návrat cez víkend",
@@ -243,6 +245,10 @@ class SamsungHeatingPanel extends HTMLElement {
     const minima = ["bedroom_min","kids_min"].filter(k => k in state.night_schedule);
     return info + this.form("night", this.mode("mode", n.mode) +
       `<label class="checkbox"><input type="checkbox" name="sleep_auto" ${n.sleep_auto ? "checked" : ""}> ${html(l.sleep_auto)}</label>` +
+      ("night_scope" in state.night_schedule ? `<label class="field"><span>${html(l.night_scope)}</span>
+        <select name="night_scope">${["combined","valves","house"].map(v =>
+          `<option value="${v}" ${n.night_scope === v ? "selected" : ""}>${html(v==="valves"?l.valvesOnly:l[v])}</option>`).join("")}</select></label>
+        <p class="help">${html(l.scopeInfo)}</p>` : "") +
       this.field("bedroom", n.bedroom, "number", 15, 30) + this.field("kids", n.kids, "number", 15, 30) +
       minima.map(k => `<label class="field"><span>${html(l[k])}</span><input type="number" name="${k}" min="15" max="30" step="0.5" value="${html(n[k] ?? "")}"></label>`).join("") +
       (minima.length ? `<p class="help">${html(l.minimumHelp)}</p>` : "") +
@@ -609,7 +615,7 @@ class SamsungHeatingPanel extends HTMLElement {
     const valveEntry = this.selected;
     const valvePanel = root.querySelector("heating-valves");
     if (valvePanel) {
-      import("/samsung_heat_pump_ai_control_valves.js?v=2.14.0").then(() => {
+      import("/samsung_heat_pump_ai_control_valves.js?v=2.15.0").then(() => {
         if (!valvePanel.isConnected) return;
         valvePanel.configure(this._hass.language, values =>
           this._hass.callWS({type: domain + "/valves", entry_id: valveEntry, values: values || {}}));

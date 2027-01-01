@@ -90,6 +90,9 @@ def view(cfg, c, devices):
     now = int(time.time())
     schedule = utlm.load_cfg(c)
     runtime = nr.status(c)
+    run = utlm.load_run(c) or {}
+    house_active = run.get("feature") == "night" and not run.get("ovr")
+    water_active = utlm._jget(c, "noc_voda", {}).get("phase") == "active" and not utlm.load_away(c)
     rules = nr.rules(c)
     names = {r["kluc"]: r["nazov"] for r in profil.load()["izby"]}
     temperatures = utlm.room_temps(cfg, now)
@@ -110,7 +113,8 @@ def view(cfg, c, devices):
     rooms = [dict(key=k, name=names.get(k, k), day=t["min"], effective=limits[k]["min"],
                   minimum=schedule[utlm.NIGHT_LIMITS[k]] if k in utlm.NIGHT_LIMITS else extra.get(k))
              for k, t in targets.items() if t.get("min") is not None]
-    return dict(devices=list(devices.values()), rooms=rooms, active=runtime["active"],
+    return dict(devices=list(devices.values()), rooms=rooms, night_scope=schedule["night_scope"],
+                active=runtime["active"] or house_active or water_active,
                 automatic=schedule["sleep_auto"] and utlm.mode(c) == "control",
                 schedule={k: schedule[k] for k in ("start", "wake", "start_we", "wake_we")}, dry=is_dry(cfg))
 
@@ -186,6 +190,9 @@ def update(cfg, c, devices, body):
 
 def handle(cfg, body=None, lang="sk"):
     try:
+        if body is not None and body.get("action") == "scope":
+            import app
+            return app.utlm_post(cfg, {"night_scope": body.get("value")}, "admin", lang)
         devices = inventory(cfg)
         with closing(adb(cfg)) as c:
             if body is not None:

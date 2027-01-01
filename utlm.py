@@ -14,7 +14,8 @@ from common import ROOM_NAMES, REF_ROOM, S, TARGET_ROOMS, get_state, get_targets
 
 MODES = ("off", "advise", "control")
 DEFAULTS = {"delta": -1.0, "start": "22:00", "start_we": "22:00", "wake": "06:30", "wake_we": "07:30", "away_value": 19.0,
-            "sleep_auto": False, "bedroom": 22.0, "kids": 23.0, "kids_min": None, "bedroom_min": None}
+            "sleep_auto": False, "night_scope": "combined", "bedroom": 22.0, "kids": 23.0, "kids_min": None, "bedroom_min": None}
+NIGHT_SCOPES = ("combined", "valves", "house")
 NIGHT_LIMITS = {"spalna": "bedroom_min", "detska": "kids_min"}
 LOW_ROOM_SECONDS = 15 * 60
 MAX_SAMPLE_GAP = 90  # Collector samples each minute.
@@ -92,6 +93,8 @@ def load_cfg(c):
     for k in ("start", "start_we", "wake", "wake_we"):
         if _hm(st.get(k)):
             out[k] = "%02d:%02d" % _hm(st[k])
+    if st.get("night_scope") in NIGHT_SCOPES:
+        out["night_scope"] = st["night_scope"]
     out["sleep_auto"] = st.get("sleep_auto") is True or st.get("sleep_auto") == 1 or st.get("sleep_auto") == "1"
     for k in ("bedroom", "kids", *NIGHT_LIMITS.values()):
         try:
@@ -118,6 +121,10 @@ def validate_cfg(body, cur, lang="sk"):
         if d != d or d > 1e-9 or d < -MAX_DEPTH - 1e-9 or abs(d * 2 - round(d * 2)) > 1e-9:
             return tr("srv.utlm.zly_utlm", lang), None
         new["delta"] = _half(d)
+    if "night_scope" in body:
+        if body["night_scope"] not in NIGHT_SCOPES:
+            return tr("srv.utlm.zly_utlm", lang), None
+        new["night_scope"] = body["night_scope"]
     if body.get("sleep_auto") is not None:
         if type(body["sleep_auto"]) is not bool:
             return tr("srv.utlm.zly_utlm", lang), None
@@ -368,7 +375,7 @@ def plan(cfg, c, now, base=None):
         else:
             wd = d
         key = "n:%s" % wd.isoformat()
-        depth = -cu["delta"]
+        depth = 0.0 if cu["night_scope"] == "valves" else -cu["delta"]
         out.update(state="night", feature="night", key=key, depth=depth, reduced=False,
                    wake=wake_ts(cu, wd), ramp_start=None, lead_h=None, rate=None, sleep_auto=True,
                    next_change=wake_ts(cu, wd), next_state="normal")
@@ -521,13 +528,17 @@ def _tick(cfg, c, now=None):
               and not is_dry(cfg) and not abtest.active(c)
               and get_state(c, "mode", "advise") != "off"
               and get_state(c, "season", "zima") == "zima")
-    _radiatory_tick(cfg, c, now, active)
+    house_active = active and cu["night_scope"] != "valves"
+    # Always tick both controllers so a mid-night change restores owned values.
+    _radiatory_tick(cfg, c, now, active and cu["night_scope"] != "house")
     vacation_water = ((away or {}).get("src") == "vacation" and now < away["home_start"]
                       and not is_dry(cfg) and not abtest.active(c)
                       and get_state(c, "mode", "advise") != "off"
                       and get_state(c, "season", "zima") == "zima")
-    water = noc_voda.tick(cfg, c, now, active or vacation_water)
-    if active and water and not run:
+    water = noc_voda.tick(cfg, c, now, house_active or vacation_water)
+    if active and not house_active and not run:
+        return "iba hlavice"
+    if house_active and water and not run:
         return "nočný posun vody"
     if enabled and not active and not run and not load_away(c):
         return "mimo nočného režimu"
@@ -551,7 +562,7 @@ def _tick(cfg, c, now=None):
             (am == "control" or (away or {}).get("src") == "vacation"))
     if p["state"] == "normal" and p.get("note") == "reduced0" and nm == "control" and not run:
         _skip(c, cfg, p["key"], tr("srv.utlm.log_bez_utlmu", lang))
-    if p.get("sleep_auto") and (water or not active):
+    if p.get("sleep_auto") and (water or not house_active):
         return _restore(cfg, c, now, lang, p, run, cur)
     if p["state"] in ("night", "away") and ctrl:
         return _hold(cfg, c, now, lang, p, run, cur)
