@@ -315,7 +315,7 @@ class Prehliadac(unittest.TestCase):
             for name, file in [("panel", "panel.js"), ("vacation", "vacation-panel.js"),
                                ("sensor_setup", "sensor-setup.js")]:
                 page.route("http://panel.test/samsung_heat_pump_ai_control_" + name + ".js*",
-                           lambda route, path=os.path.join(root, file): route.fulfill(
+                           lambda route, request, path=os.path.join(root, file): route.fulfill(
                                path=path, content_type="application/javascript"))
             page.goto("http://panel.test/")
             page.add_script_tag(url="/samsung_heat_pump_ai_control_panel.js", type="module")
