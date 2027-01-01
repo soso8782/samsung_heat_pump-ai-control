@@ -83,6 +83,28 @@ async def ws_action(hass, connection, msg):
 
 
 @websocket_api.websocket_command({
+    vol.Required("type"): DOMAIN + "/valves",
+    vol.Required("entry_id"): str,
+    vol.Required("values"): dict,
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_valves(hass, connection, msg):
+    entry = _entry(hass, msg["entry_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "not_found", "Heating installation unavailable.")
+        return
+    try:
+        data = await entry.runtime_data.client.async_valves(msg["values"])
+        if data.get("ok"):
+            await entry.runtime_data.async_request_refresh()
+    except KurenieError as error:
+        connection.send_result(msg["id"], {"error": str(error)})
+        return
+    connection.send_result(msg["id"], data)
+
+
+@websocket_api.websocket_command({
     vol.Required("type"): DOMAIN + "/sensor_setup",
     vol.Required("entry_id"): str,
     vol.Required("values"): dict,
@@ -133,18 +155,20 @@ async def async_setup_panel(hass):
             await hass.http.async_register_static_paths([
                 StaticPathConfig("/samsung_heat_pump_ai_control_vacation.js",
                                  str(Path(__file__).with_name("vacation-panel.js")), False),
+                StaticPathConfig("/samsung_heat_pump_ai_control_valves.js",
+                                 str(Path(__file__).with_name("valves.js")), False),
                 StaticPathConfig(JS_URL, str(Path(__file__).with_name("panel.js")), False),
                 StaticPathConfig("/samsung_heat_pump_ai_control_sensor_setup.js",
                                  str(Path(__file__).with_name("sensor-setup.js")), False),
             ])
-            for handler in (ws_panel, ws_history, ws_action, ws_sensor_setup, ws_vacation):
+            for handler in (ws_panel, ws_history, ws_action, ws_sensor_setup, ws_valves, ws_vacation):
                 websocket_api.async_register_command(hass, handler)
             hass.data[INIT_KEY] = True
         if PANEL_PATH not in hass.data.get(frontend.DATA_PANELS, {}):
             await panel_custom.async_register_panel(
                 hass, PANEL_PATH, "samsung-heating-panel",
                 sidebar_title="Samsung Heating", sidebar_icon="mdi:heat-pump",
-                module_url=JS_URL + "?v=2.13.0", require_admin=True,
+                module_url=JS_URL + "?v=2.14.0", require_admin=True,
             )
 
 

@@ -18,7 +18,7 @@ The first import requests the previous seven days. The local `rad_history` table
 
 ## Optional automatic night schedule
 
-The analytics panel is read-only. A separate setting under Night setback can lower the two radiator targets and adjust heating water. It requires the radiator profile and Control for that schedule. The preset starts at 22:00 and restores at 05:30 on weekdays and 06:00 at weekends, without preheating. The evening and morning use their respective calendar days. Room keys are `spalna` and `detska`. Map them explicitly with `RADIATOR_SPALNA` and `RADIATOR_DETSKA` if the defaults do not match.
+The analytics panel is read-only. A separate setting under Night setback can lower selected radiator targets and adjust heating water. It requires the radiator profile and Control for that schedule. The preset starts at 22:00 and restores at 05:30 on weekdays and 06:00 at weekends, without preheating. The evening and morning use their respective calendar days. The original room keys are `spalna` and `detska`. Map them explicitly with `RADIATOR_SPALNA` and `RADIATOR_DETSKA` if the defaults do not match.
 
 With room regulation disabled, the app requests a water offset reduction of up to 1 °C, bounded at −2 °C and by the firmware limit. In curve-shift mode the controller uses the reference-room target instead. Restoration depends on communication and preserves manual changes.
 
@@ -27,3 +27,9 @@ With room regulation disabled, the app requests a water offset reduction of up t
 ## Night minimum temperatures (Kúrenie 4.5.0+)
 
 Night setback settings now include separate minimum temperatures for the bedroom and children’s room. Leave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.
+
+## Radiator valves (Kúrenie 4.6.0+, HA 2.14.0+)
+
+In **Radiator valves** in the heating app or Home Assistant sidebar panel, select **Include in schedule**, enter a night target and save each valve. New valves start outside the schedule. Set the shared times and enable automatic control in Night settings. The schedule lowers targets in heating mode only. It leaves switched-off valves off. Morning restoration and removing a valve from the schedule respect manual changes. Room minima below the cards protect comfort even in rooms without valves.
+
+Use **Live controls** for temperature and mode. **Device settings** shows supported options and readings from Home Assistant. Confirm each immediate command separately. Assign missing valves under Sensors or Devices. A device’s own program may override the shared schedule.

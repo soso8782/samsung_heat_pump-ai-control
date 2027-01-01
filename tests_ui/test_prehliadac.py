@@ -312,6 +312,36 @@ class Prehliadac(unittest.TestCase):
         visit_extras(zber, page)
         self.finish(zber, ctx)
 
+    def test_valve_controls(self):
+        ctx, page, zber = open_app(self.browser, self.inst, self.inst.cookie_admin, "sk-SK")
+        try:
+            row = dict(room="Office", entity="climate.office", mode="heat", goal=20, target=24,
+                       fields=[dict(kind="number", id="temperature", value=24, label="target",
+                                    unit="°C", low=5, high=30, step=.5, options=[])])
+            actions = []
+
+            def valves(route):
+                if route.request.method == "POST":
+                    actions.append(route.request.post_data_json)
+                    row["fields"][0]["value"] = actions[-1]["value"]
+                    route.fulfill(json={"ok": True})
+                else:
+                    route.fulfill(json={"rooms": [], "schedule": {}, "devices": [row]})
+
+            page.route("**/api/radiator_valves", valves)
+            visit_tab(zber, page, "hlavice")
+            page.on("dialog", lambda dialog: dialog.accept())
+            live = page.locator('heating-valves details[data-open="live0"]')
+            live.locator("summary").click()
+            live.locator("input").fill("21.5")
+            live.locator("button").click()
+            page.locator("heating-valves [role=status]").filter(has_text="Uložené").wait_for(timeout=5000)
+            self.assertEqual(actions, [dict(action="control", entity="climate.office",
+                                            field="temperature", value=21.5)])
+            self.assertEqual(zber.problems, [])
+        finally:
+            ctx.close()
+
     def test_sidebar_dashboard(self):
         page = self.browser.new_page(viewport={"width": 360, "height": 780})
         errors = []
@@ -321,7 +351,7 @@ class Prehliadac(unittest.TestCase):
             page.route("http://panel.test/", lambda route: route.fulfill(
                 content_type="text/html", body='<meta name="viewport" content="width=device-width">'
                 '<samsung-heating-panel></samsung-heating-panel>'))
-            for name, file in [("panel", "panel.js"), ("vacation", "vacation-panel.js"),
+            for name, file in [("panel", "panel.js"), ("valves", "valves.js"), ("vacation", "vacation-panel.js"),
                                ("sensor_setup", "sensor-setup.js")]:
                 page.route("http://panel.test/samsung_heat_pump_ai_control_" + name + ".js*",
                            lambda route, request, path=os.path.join(root, file): route.fulfill(
@@ -340,6 +370,14 @@ class Prehliadac(unittest.TestCase):
                 document.querySelector('samsung-heating-panel').hass = {
                   language: 'sk',
                   callWS: async msg => {
+                    if (msg.type.endsWith('/valves')) {
+                      if (msg.values.action) {
+                        window.valveChange = msg.values;
+                        return {ok:true};
+                      }
+                      return {rooms:[], schedule:{start:'22:00',wake:'06:00',start_we:'22:00',wake_we:'06:00'},
+                        devices:[{room:'Chodba',entity:'climate.hall',mode:'heat',goal:21,fields:[]}]};
+                    }
                     if (msg.type.endsWith('/history')) return [{ts: 1798387200, supply: 37, return: 31}, {ts: 1798390800, supply: 36, return: 30}];
                     if (msg.type.endsWith('/action')) {
                       window.lastAction = msg;
@@ -367,6 +405,14 @@ class Prehliadac(unittest.TestCase):
             self.assertIsNone(page.evaluate("window.lastAction.values.bedroom_min"))
             self.assertEqual(page.locator("input[name=kids_min]").input_value(), "21.5")
             self.assertEqual(page.locator("input[name=bedroom_min]").input_value(), "")
+            page.locator('nav [data-view="valves"]').click()
+            card = page.locator("heating-valves article")
+            card.locator("input[name=enabled]").check()
+            card.locator("input[name=goal]").fill("19.5")
+            card.locator("button.primary").click()
+            page.wait_for_function("window.valveChange?.enabled")
+            self.assertEqual(page.evaluate("window.valveChange"), {
+                "action": "night", "entity": "climate.hall", "enabled": True, "goal": 19.5})
             self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 360)
             self.assertEqual(errors, [])
         finally:

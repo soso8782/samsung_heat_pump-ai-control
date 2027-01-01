@@ -19,3 +19,9 @@ Prvý import žiada posledných sedem dní. Lokálna tabuľka rad_history v agen
 ## Nočné minimá (Kúrenie 4.5.0+)
 
 Samostatné nočné minimá pre spálňu a detskú izbu nájdeš v nastaveniach nočného útlmu. Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.
+
+## Hlavice (Kúrenie 4.6.0+, HA 2.14.0+)
+
+V záložke **Hlavice** v Kúrení alebo v bočnom paneli Samsung kúrenia v Home Assistante vyber **Zaradiť do plánu**, zadaj nočný cieľ a ulož ho pri každej hlavici. Nové hlavice sú predvolene mimo plánu. Spoločný čas a automatické riadenie nastav v nočnom útlme. Plán znižuje iba ciele v režime kúrenia. Vypnuté hlavice nezapína. Ráno alebo po vyradení hlavice obnoví pôvodnú hodnotu, ak si ju medzitým nezmenil. Nočné minimá izieb pod kartami chránia teplotu domu aj v miestnostiach bez hlavice.
+
+V časti **Okamžité ovládanie** zmeníš cieľ a režim. **Nastavenia zariadenia** zobrazia podporované voľby a merania z Home Assistanta. Každý priamy príkaz potvrď samostatne. Pri chýbajúcej hlavici ju priraď v Čidlách alebo Zariadeniach. Vlastný program hlavice môže prepísať spoločný plán.

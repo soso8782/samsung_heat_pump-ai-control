@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.6.0] – 2027-01-01
+
+- Manage radiator valves and their device controls, opt individual rooms into the shared night schedule and set night minima for rooms with a daytime minimum.
+
 ## [4.5.0] – 2027-01-01
 
 - Night setback settings now include separate minimum temperatures for the bedroom and children’s room. Leave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.

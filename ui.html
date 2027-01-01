@@ -649,6 +649,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
   <nav class="tabs" id="tabs" role="tablist" aria-label="Sekcie" data-i18n-attr="aria-label:nav.sekcie">
     <a role="tab" id="tabl-prehlad" href="#prehlad" aria-controls="tab-prehlad" aria-selected="false"><span class="tl" data-l="Prehľad" data-i18n="nav.prehlad">Prehľad</span><span class="tbadge dot" id="bd-prehlad" hidden title="Aktívne poplachy" role="img" aria-label="Aktívne poplachy" data-i18n-attr="title:nav.poplachy;aria-label:nav.poplachy"></span></a>
     <a role="tab" id="tabl-spotreba" href="#spotreba" aria-controls="tab-spotreba" aria-selected="false"><span class="tl" data-l="Spotreba" data-i18n="nav.spotreba">Spotreba</span></a>
+    <a class="adm" role="tab" id="tabl-hlavice" href="#hlavice" aria-controls="tab-hlavice" aria-selected="false"><span class="tl" data-l="Hlavice" data-i18n="nav.hlavice">Hlavice</span></a>
     <a role="tab" id="tabl-izby" href="#izby" aria-controls="tab-izby" aria-selected="false"><span class="tl" data-l="Izby" data-i18n="nav.izby">Izby</span></a>
     <a role="tab" id="tabl-tuv" href="#tuv" aria-controls="tab-tuv" aria-selected="false"><span class="tl" data-l="TÚV" data-i18n="nav.tuv">TÚV</span></a>
     <a class="adm" role="tab" id="tabl-den"href="#den" aria-controls="tab-den" aria-selected="false"><span class="tl" data-l="Deň" data-i18n="nav.den">Deň</span></a>
@@ -835,6 +836,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     </section>
   </div>
 
+  <div class="tab" id="tab-hlavice" role="tabpanel" aria-labelledby="tabl-hlavice" hidden><heating-valves></heating-valves></div>
   <div class="tab" id="tab-izby" role="tabpanel" aria-labelledby="tabl-izby" hidden>
     <section class="panel pad" id="roomlist"><div class="head"><h2 data-i18n="nav.izby">Izby</h2><span class="sub" data-i18n="izby.sub">Aktuálna teplota · klikni na izbu pre detail</span><button type="button" class="btn sm" id="vkbtn" aria-expanded="false" aria-controls="vkbox" data-i18n="izby.vk_btn">Ako kúri podľa vonku</button></div>
     <div class="bigrooms" id="bigrooms"><div class="empty" data-i18n="spolocne.nacitavam">Načítavam…</div></div>
@@ -1378,11 +1380,12 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
           <div class="form"><label for="utkidsmin" data-i18n="nastavenia.utlm_min_kids">Nočné minimum v detskej (°C)</label><input id="utkidsmin" type="number" min="15" max="30" step="0.5" disabled></div>
         </div><p class="sub" data-i18n="nastavenia.utlm_min_info">Prázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.</p></div>
         <div class="form" style="margin-top:12px"><label><input id="utsleep" type="checkbox"> <span data-i18n="nastavenia.utlm_sleep">Automatický nočný režim</span></label></div>
-        <p class="sub" data-i18n="nastavenia.utlm_sleep_info">Po zapnutí plán nastaví ciele spálne a detskej izby od večerného začiatku do času budenia príslušného dňa. Vyžaduje režim Riadiť. Predohrev sa nepoužíva. Pri režime firmvéru „Vypnutá“ sa posun krivky vody zníži o 1 °C, najnižšie na −2 °C. Pri režime „Posun krivky“ sa použije nastavený rozdiel cieľa referenčnej izby. Ak sú v Home Assistant nastavené radiátorové hlavice, nastavia sa aj ich ciele.</p>
+        <p class="sub" data-i18n="nastavenia.utlm_sleep_info">Po zapnutí plán nastaví ciele vybraných hlavíc (záložka Hlavice) od večerného začiatku do času budenia príslušného dňa. Vyžaduje režim Riadiť. Predohrev sa nepoužíva. Pri režime firmvéru „Vypnutá“ sa posun krivky vody zníži o 1 °C, najnižšie na −2 °C. Pri režime „Posun krivky“ sa použije nastavený rozdiel cieľa referenčnej izby. Ak sú v Home Assistant nastavené radiátorové hlavice, nastavia sa aj ich ciele.</p>
         <div class="tgrid">
           <div class="form"><label for="utsleepbed" data-i18n="nastavenia.utlm_sleep_bed">Cieľ hlavice v spálni (°C)</label><input id="utsleepbed" type="number" min="15" max="30" step="0.5"></div>
           <div class="form"><label for="utsleepkids" data-i18n="nastavenia.utlm_sleep_kids">Cieľ hlavice v detskej (°C)</label><input id="utsleepkids" type="number" min="15" max="30" step="0.5"></div>
         </div>
+        <a class="btn" href="#hlavice" data-i18n="nav.hlavice">Hlavice</a>
         <button class="btn" type="button" id="utsleeppreset" data-i18n="nastavenia.utlm_sleep_preset">Použiť jednoduchý predvolený plán</button>
         <div class="btnrow"><button class="btn primary" type="submit" data-i18n="nastavenia.utlm_ulozit">Uložiť</button><span id="utmsg" class="sub" role="status"></span></div>
       </form>
@@ -1461,6 +1464,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
     <button class="btn" autofocus data-i18n="spolocne.push_detail_close">Zavrieť</button>
   </form>
 </dialog>
+<script type="module" src="assets/valves.js?v=4.6.0"></script>
 <script type="module" src="assets/sensor-setup.js?v=4.3.12"></script>
 <script src="assets/insights.js"></script>
 <script>
@@ -1542,7 +1546,7 @@ function applyRole(role, email) {
 $("#monlink").href = location.protocol + "//" + location.hostname + ":8099/";
 
 /* záložky: hash routing, lenivé načítanie, kreslenie len do viditeľnej záložky */
-const TABS = ["prehlad", "spotreba", "izby", "tuv", "den", "statistiky", "diagnostika", "cidla", "analyzy", "nastavenia"];
+const TABS = ["prehlad", "spotreba", "hlavice", "izby", "tuv", "den", "statistiky", "diagnostika", "cidla", "analyzy", "nastavenia"];
 const USER_TABS = ["prehlad", "spotreba", "izby", "tuv"];   /* záložky pre rolu user */
 /* staré kotvy: [záložka, element na doskrolovanie, podzáložka čidiel] */
 const LEGACY = {spravy: ["prehlad", "#chatpanel"], zasahy: ["prehlad", "#ivpanel"], okna: ["cidla", null, "okna"], teploty: ["cidla", null, "teploty"],
@@ -3340,12 +3344,13 @@ function renderUtlm(s) {
   }
   const radiators = u.radiators;
   if (radiators && radiators.rooms) {
-    for (const [key, label] of [["spalna", "nastavenia.utlm_room_bed"], ["detska", "nastavenia.utlm_room_kids"]]) {
+    for (const key of new Set(["spalna", "detska", ...Object.keys(radiators.rooms)])) {
+      const label = {spalna:"nastavenia.utlm_room_bed", detska:"nastavenia.utlm_room_kids"}[key];
       const room = radiators.rooms[key];
       const measured = u.room_temperatures?.[key];
       const observed = radiators.observed?.[key];
       if (!room && !observed && measured == null) continue;
-      const parts = [tr(label)];
+      const parts = [label ? tr(label) : key];
       if (measured != null) parts.push(tr("nastavenia.utlm_rad_measured", {v: f(measured, 1)}));
       if (typeof observed?.goal === "number") parts.push(tr("nastavenia.utlm_rad_current_target", {v: f(observed.goal, 1)}));
       if (typeof observed?.valve === "number") parts.push(tr("nastavenia.utlm_rad_valve", {v: f(observed.valve, 0)}));
@@ -4504,6 +4509,12 @@ async function startApp(a) {
     setInterval(() => { if (authed) refreshTab(true); }, 300000); }
 }
 i18nReady.then(async () => {
+  await customElements.whenDefined("heating-valves");
+  $("heating-valves").configure(LANG, async body => {
+    const result = await api("api/radiator_valves", body);
+    if (result.ok) loadStatus().catch(() => {});
+    return result;
+  });
   await customElements.whenDefined("heating-sensor-setup");
   $("heating-sensor-setup").configure({
     language: LANG,

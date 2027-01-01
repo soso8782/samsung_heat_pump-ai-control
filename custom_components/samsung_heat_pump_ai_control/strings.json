@@ -46,7 +46,7 @@
       },
       "night": {
         "title": "Night schedule",
-        "description": "Select Control and enable the automatic radiator schedule to apply the two radiator targets on radiator profiles. Times use the heating server’s time zone.\n\nLeave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.\n\n{detail}",
+        "description": "Select Control and enable the automatic radiator schedule for radiator profiles. Choose individual valves in the Radiator valves tab. Times use the heating server’s time zone.\n\nLeave blank to use the daytime minimum. The house setback ends early if the same room stays below its minimum for 15 minutes. Radiator targets stay unchanged.\n\n{detail}",
         "data": {
           "mode": "Night schedule mode",
           "sleep_auto": "Automatic radiator schedule",

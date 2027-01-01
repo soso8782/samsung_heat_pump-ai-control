@@ -37,7 +37,7 @@ const labels = {
     reference: "Reference room",
     minimum: "Minimum target",
     noHistory: "No history for this measurement.",
-    title: "Samsung Heating", sensors: "Devices", vacation: "Vacation", overview: "Overview", night: "Night schedule", controls: "Controls",
+    title: "Samsung Heating", valves: "Radiator valves", sensors: "Devices", vacation: "Vacation", overview: "Overview", night: "Night schedule", controls: "Controls",
     full: "Open full heating app", refresh: "Refresh", offline: "Heating server unavailable",
     loading: "Loading heating data…", empty: "No heating installation is currently loaded.",
     supply: "Supply", return: "Return", target: "Water target", outdoor: "Outside",
@@ -56,7 +56,7 @@ const labels = {
     applied: "Target set by the schedule", original: "Previous target", manual: "Manual change",
     measuredRoom: "Measured room temperature", observedTarget: "Observed radiator target", valve: "Valve",
     pendingRestore: "Daytime restore pending", waterPhase: "Water phase",
-    note: "Times use the heating server’s time zone. The automatic two-room schedule applies to radiator profiles.",
+    note: "Times use the heating server’s time zone. Select rooms in Radiator valves. The automatic schedule requires a radiator profile.",
   },
   sk: {
     system: "Okruh kúrenia",
@@ -91,7 +91,7 @@ const labels = {
     reference: "Riadiaca izba",
     minimum: "Minimálny cieľ",
     noHistory: "Pre toto meranie nie je dostupná história.",
-    title: "Samsung kúrenie", sensors: "Zariadenia", vacation: "Preč z domu", overview: "Prehľad", night: "Nočný útlm", controls: "Ovládanie",
+    title: "Samsung kúrenie", valves: "Hlavice", sensors: "Zariadenia", vacation: "Preč z domu", overview: "Prehľad", night: "Nočný útlm", controls: "Ovládanie",
     full: "Otvoriť celú aplikáciu kúrenia", refresh: "Obnoviť", offline: "Server kúrenia je nedostupný",
     loading: "Načítavam údaje o kúrení…", empty: "Nie je načítaná žiadna inštalácia kúrenia.",
     supply: "Výstupná voda", return: "Spiatočka", target: "Cieľ vody", outdoor: "Vonku",
@@ -110,13 +110,13 @@ const labels = {
     applied: "Cieľ z nočného plánu", original: "Pôvodný cieľ", manual: "Ručná zmena",
     measuredRoom: "Nameraná teplota izby", observedTarget: "Zistený cieľ radiátora", valve: "Ventil",
     pendingRestore: "Čaká sa na denný návrat", waterPhase: "Fáza vody",
-    note: "Časy platia v časovom pásme servera kúrenia. Automatický plán pre dve hlavice platí pri radiátorovom profile.",
+    note: "Časy platia v časovom pásme servera kúrenia. Izby vyber v časti Hlavice. Automatický plán platí pri radiátorovom profile.",
   },
 };
 
 const html = value => String(value ?? "").replace(/[&<>"']/g, c =>
   ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
-const tabs = ["overview", "night", "controls", "sensors", "vacation"];
+const tabs = ["overview", "night", "valves", "controls", "sensors", "vacation"];
 const modeValues = ["off", "advise", "control"];
 
 class SamsungHeatingPanel extends HTMLElement {
@@ -234,7 +234,7 @@ class SamsungHeatingPanel extends HTMLElement {
       <p>${html(l.next)} · ${html(next)}</p>
       ${runtime.water_phase ? `<p>${html(l.waterPhase)} · ${html(this.phaseLabel(runtime.water_phase))}</p>` : ""}
       <div class="rooms">${Object.entries(runtime.radiators || {}).map(([room, row]) =>
-        `<div><b>${html((state.izby || []).find(r => r.kluc === room)?.nazov || l[room === "spalna" ? "bedroom" : "kids"])}</b>
+        `<div><b>${html((state.izby || []).find(r => r.kluc === room)?.nazov || (room === "spalna" ? l.bedroom : room === "detska" ? l.kids : room))}</b>
           <strong>${html(this.number(row.room_temperature))}</strong>${this.radiatorDetails(row)}
           ${row.manual ? `<p>${html(l.manual)}</p>` : ""}</div>`).join("")}</div></section>`;
     if (!state.night_schedule) return info + `<p class="card">${html(l.upgrade)}</p>`;
@@ -248,7 +248,7 @@ class SamsungHeatingPanel extends HTMLElement {
       (minima.length ? `<p class="help">${html(l.minimumHelp)}</p>` : "") +
       this.field("start", n.start, "time") + this.field("start_we", n.start_we, "time") +
       this.field("wake", n.wake, "time") + this.field("wake_we", n.wake_we, "time") +
-      this.field("delta", delta, "number", 0, 2) + `<p class="help">${html(l.note)}</p>`, l.night);
+      this.field("delta", delta, "number", 0, 2) + `<p class="help">${html(l.note)}</p><button type="button" data-view="valves">${html(l.valves)}</button>`, l.night);
   }
 
   controls(state) {
@@ -274,6 +274,10 @@ class SamsungHeatingPanel extends HTMLElement {
 
   sensors() {
     return "<heating-sensor-setup></heating-sensor-setup>";
+  }
+
+  valves() {
+    return "<heating-valves></heating-valves>";
   }
 
   measurements(state) {
@@ -583,7 +587,7 @@ class SamsungHeatingPanel extends HTMLElement {
       this.view = button.dataset.view;
       this.formDraft = null;
       this.message = "";
-      if (this.view === "overview") await this.refresh();
+      if (this.view === "overview" || this.view === "night") await this.refresh();
       else this.render();
       root.querySelector(`[data-view="${this.view}"]`)?.focus();
     });
@@ -602,6 +606,18 @@ class SamsungHeatingPanel extends HTMLElement {
       this.save(action, values);
     });
     root.querySelectorAll("[data-command]").forEach(button => button.onclick = () => this.save(button.dataset.command, {}));
+    const valveEntry = this.selected;
+    const valvePanel = root.querySelector("heating-valves");
+    if (valvePanel) {
+      import("/samsung_heat_pump_ai_control_valves.js?v=2.14.0").then(() => {
+        if (!valvePanel.isConnected) return;
+        valvePanel.configure(this._hass.language, values =>
+          this._hass.callWS({type: domain + "/valves", entry_id: valveEntry, values: values || {}}));
+      }).catch(() => {
+        valvePanel.textContent = l === labels.sk ? "Po aktualizácii reštartuj Home Assistant."
+          : "Restart Home Assistant after updating the integration.";
+      });
+    }
     root.querySelector("heating-sensor-setup")?.configure({
       language: this._hass.language,
       request: body => this._hass.callWS({

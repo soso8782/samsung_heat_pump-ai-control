@@ -428,6 +428,9 @@ def _write(cfg, c, value, reason, lang):
 def night_targets(c):
     targets = get_targets(c)
     schedule = load_cfg(c)
+    for room, value in (_jget(c, "night_minima", {}) or {}).items():
+        if room in targets and room not in NIGHT_LIMITS and value is not None:
+            targets[room]["min"] = value
     for room, field in NIGHT_LIMITS.items():
         if room in targets and schedule[field] is not None:
             targets[room]["min"] = schedule[field]
@@ -781,13 +784,13 @@ def status_block(cfg, c, now=None, admin=True):
             import noc_voda
             import radiatory
             out["radiators"] = noc_radiatory.status(c)
-            out["room_temperatures"] = {k: v for k, v in room_temps(cfg, now).items() if k in ("spalna", "detska")}
+            out["room_temperatures"] = room_temps(cfg, now)
             out["water"] = noc_voda.status(c)
             try:
                 live = radiatory.status(c, now).get("live", {}).get("rooms", {})
                 out["radiators"]["observed"] = {
                     room: {field: live[room].get(field) for field in ("goal", "valve")}
-                    for room in ("spalna", "detska") if room in live
+                    for room in live
                 }
             except (ValueError, KeyError, TypeError):
                 out["radiators"]["observed"] = {}

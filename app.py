@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Web agenta kúrenia: stav, vypínač agenta, denný kalendár po hodinách, zásahy, upozornenia, prihlásenie."""
 import datetime, hashlib, hmac, html as _html, json, os, re, secrets, shutil, socket, sqlite3, sys, threading, time, unicodedata, urllib.request, urllib.error
+import valves
 import profil, predikcia, radiatory, casova_os, sensor_setup, vacation
 import i18n
 import asistent, diagnostika, utlm
@@ -1426,6 +1427,7 @@ COOKIE_ATTRS = "HttpOnly; SameSite=Strict; Path=/; Max-Age=%d"
 
 # len vymenované súbory, bez prihlásenia; názov sa nikdy neberie z požiadavky (žiadny path traversal)
 STATS_STATIC = {
+    "/assets/valves.js": ("custom_components/samsung_heat_pump_ai_control/valves.js", "application/javascript; charset=utf-8"),
     "/assets/sensor-setup.js": ("custom_components/samsung_heat_pump_ai_control/sensor-setup.js", "application/javascript; charset=utf-8"),
     "/assets/insights.js": ("insights.js", "application/javascript; charset=utf-8"),
     "/assets/insights.css": ("insights.css", "text/css; charset=utf-8"),
@@ -1934,6 +1936,10 @@ class H(BaseHTTPRequestHandler):
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
                 return self.send(*vacation.handle(cfg, lang=lang))
+            if u.path == valves.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                return self.send(*valves.handle(cfg, lang=lang))
             if u.path == sensor_setup.PATH:
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -1990,7 +1996,7 @@ class H(BaseHTTPRequestHandler):
                             "room_temperature": room_temperatures.get(room),
                             "observed_target": (observed.get(room) or {}).get("goal"),
                             "valve": (observed.get(room) or {}).get("valve"),
-                        } for room in ("spalna", "detska")},
+                        } for room in sorted(set(owned_rooms) | {"spalna", "detska"})},
                     }
                 from zone_telemetry import build_zone_telemetry
                 zones = build_zone_telemetry(cfg)
@@ -2058,6 +2064,8 @@ class H(BaseHTTPRequestHandler):
             if u.path in ("/api/home/sensors", "/api/home/report"):
                 import home_analysis
                 return self.send(200, home_analysis.sensors(cfg) if u.path.endswith("/sensors") else home_analysis.report(cfg))
+            if u.path == "/api/radiator_valves":
+                return self.send(*valves.handle(cfg, lang=lang))
             if u.path == "/api/sensor_setup":
                 if p.get("view") == ["assignments"]:
                     return self.send(200, sensor_setup.assignments(cfg))
@@ -2238,6 +2246,10 @@ class H(BaseHTTPRequestHandler):
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
                 return self.send(*vacation.handle(cfg, body, lang))
+            if u.path == valves.PATH:
+                if not self.ha_api_ok(cfg):
+                    return self.send(401, {"error": "unauthorized"})
+                return self.send(*valves.handle(cfg, body, lang))
             if u.path == sensor_setup.PATH:
                 if not self.ha_api_ok(cfg):
                     return self.send(401, {"error": "unauthorized"})
@@ -2291,6 +2303,8 @@ class H(BaseHTTPRequestHandler):
                     return self.send(409, {"error": tr("spolocne.push_window_expired", lang)})
                 finally:
                     c.close()
+            if u.path == "/api/radiator_valves":
+                return self.send(*valves.handle(cfg, body, lang))
             if u.path == "/api/sensor_setup":
                 return self.send(*sensor_setup.assign(cfg, body, lang))
             if u.path in ("/api/mcp_key", "/api/mcp_key_revoke"):   # kľúč MCP servera (len správca)

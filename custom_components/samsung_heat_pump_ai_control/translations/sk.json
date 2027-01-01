@@ -46,7 +46,7 @@
       },
       "night": {
         "title": "Nočný útlm",
-        "description": "Vyber Riadi a zapni automatický režim radiátorov. Dva ciele hlavíc platia pre radiátorový profil. Časy platia v časovom pásme servera kúrenia.\n\nPrázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.\n\n{detail}",
+        "description": "Vyber Riadi a zapni automatický režim radiátorov. Pre radiátorový profil vyber jednotlivé hlavice v záložke Hlavice. Časy platia v časovom pásme servera kúrenia.\n\nPrázdne pole použije denné minimum. Útlm domu sa skončí skôr, ak teplota v tej istej izbe zostane 15 minút pod minimom. Ciele hlavíc sa tým nemenia.\n\n{detail}",
         "data": {
           "mode": "Režim nočného útlmu",
           "sleep_auto": "Automatický režim radiátorov",

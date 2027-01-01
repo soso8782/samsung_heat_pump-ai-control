@@ -67,7 +67,7 @@ def _record_restore(state, now, room, entity, target, write_acknowledged):
 
 
 def _entity_map(cfg):
-    """Use radiatory's configured entity mapping, restricted to the two rooms."""
+    """Resolve the original two room aliases for backwards compatibility."""
     found = radiatory.entities(cfg)
     out = {}
     for room, (default_entity, _u_key) in _ENTITIES.items():
@@ -75,6 +75,30 @@ def _entity_map(cfg):
         if _ENT_RE.fullmatch(entity) and found.get(entity) == room:
             out[room] = entity
     return out
+
+
+def rules(c):
+    try:
+        data = json.loads(get_state(c, "night_valves", "{}"))
+        return data if isinstance(data, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def selected(cfg, c, u):
+    """Keep legacy schedules until edited. Additional devices require explicit opt-in."""
+    legacy = _entity_map(cfg)
+    mapped = radiatory.entities(cfg)
+    selected = {k: (e, _target(u, _ENTITIES[k][1])) for k, e in legacy.items()}
+    for key, rule in rules(c).items():
+        selected.pop(key, None)
+        entity = rule.get("entity", "")
+        if not rule.get("enabled") or not _ENT_RE.fullmatch(entity) or mapped.get(entity, entity) != key:
+            continue
+        goal = _target(u, _ENTITIES[key][1]) if key in _ENTITIES else _target(rule, "goal")
+        if goal is not None:
+            selected[key] = (entity, goal)
+    return selected
 
 
 def _request(cfg, method, path, body=None):
@@ -150,13 +174,17 @@ def tick(cfg, c, now, active, u):
     state["active"] = bool(active)
     state["errors"] = {}
     dry = is_dry(cfg)
-    entities = _entity_map(cfg)
+    choices = selected(cfg, c, u or {}) if active else {}
+    entities = {key: pair[0] for key, pair in choices.items()}
     # A config change during a tick must never discard the original target.
     # An existing schedule retains its HA entity until it restores that target.
     for room, row in state["rooms"].items():
-        if room in _ENTITIES and isinstance(row, dict):
+        if isinstance(row, dict):
             previous = row.get("entity")
             if isinstance(previous, str) and _ENT_RE.fullmatch(previous):
+                for other in list(entities):
+                    if other != room and entities[other] == previous:
+                        del entities[other]
                 entities[room] = previous
 
     # No stored snapshot means no reason to contact HA on an inactive minute.
@@ -168,14 +196,15 @@ def tick(cfg, c, now, active, u):
         entry = state["rooms"].get(room)
         if not isinstance(entry, dict):
             entry = {}
-        if not active and not entry:
+        participating = room in choices and choices[room][0] == entity
+        if not participating and not entry:
             continue
         try:
             current, hvac_mode = _read(cfg, entity)
             if hvac_mode != "heat" or (entry and entry.get("entity") != entity):
                 if entry:
                     entry.update(owned=False, manual=True)
-                if not active:
+                if not participating:
                     state["rooms"].pop(room, None)
                 continue
             pending = entry.pop("pending", None)
@@ -186,7 +215,7 @@ def tick(cfg, c, now, active, u):
                     entry.update(owned=False, manual=True)
             if entry.get("applied") is not None and abs(current - entry["applied"]) > 0.11:
                 entry.update(owned=False, manual=True)
-            if not active:
+            if not participating:
                 restore_acknowledged = False
                 if entry.get("owned") and entry.get("applied") is not None:
                     if dry:
@@ -205,13 +234,14 @@ def tick(cfg, c, now, active, u):
             if not entry:
                 entry = {"original": current, "applied": None, "owned": True, "entity": entity}
                 state["rooms"][room] = entry
-            desired = _target(u or {}, _ENTITIES[room][1])
+            desired = choices[room][1]
             if not entry["owned"] or desired is None:
                 continue
             desired = min(desired, entry["original"])
             if abs(current - desired) <= 0.11:
                 if entry["applied"] is None:
-                    entry["owned"] = False
+                    # No change yet. A lower schedule edited later tonight may still apply.
+                    state["rooms"].pop(room, None)
                 continue
             if dry:
                 entry["dry_run_target"] = desired
@@ -229,7 +259,7 @@ def tick(cfg, c, now, active, u):
             state["errors"][room] = str(e)[:240]
             # Preserve the snapshot so the next minute can retry.
             if entry:
-                if not active and entry.get("owned") and (entry.get("applied") is not None or entry.get("pending")):
+                if not participating and entry.get("owned") and (entry.get("applied") is not None or entry.get("pending")):
                     entry["restoring"] = True
                 state["rooms"][room] = entry
     _save(c, state)
