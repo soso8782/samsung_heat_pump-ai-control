@@ -308,14 +308,24 @@ class Prehliadac(unittest.TestCase):
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         try:
-            page.set_content("<samsung-heating-panel></samsung-heating-panel>")
-            page.add_script_tag(path=os.path.join(REPO, "custom_components", "samsung_heat_pump_ai_control", "panel.js"))
+            root = os.path.join(REPO, "custom_components", "samsung_heat_pump_ai_control")
+            page.route("http://panel.test/", lambda route: route.fulfill(
+                content_type="text/html", body='<meta name="viewport" content="width=device-width">'
+                '<samsung-heating-panel></samsung-heating-panel>'))
+            for name, file in [("panel", "panel.js"), ("vacation", "vacation-panel.js"),
+                               ("sensor_setup", "sensor-setup.js")]:
+                page.route("http://panel.test/samsung_heat_pump_ai_control_" + name + ".js*",
+                           lambda route, path=os.path.join(root, file): route.fulfill(
+                               path=path, content_type="application/javascript"))
+            page.goto("http://panel.test/")
+            page.add_script_tag(url="/samsung_heat_pump_ai_control_panel.js", type="module")
+            page.evaluate("customElements.whenDefined('samsung-heating-panel').then(() => true)")
             page.evaluate("""() => {
                 const state = {
                   voda: {vystup: 36, spiatocka: 31},
-                  izby: [{nazov: 'Spálňa', teplota: 22}],
+                  izby: [{kluc: 'spalna', nazov: 'Spálňa', teplota: 22}],
                   night_schedule: {mode: 'control', sleep_auto: true, delta: -.5, bedroom: 22,
-                    kids: 22, start: '22:00', start_we: '22:00', wake: '05:30', wake_we: '06:00'},
+                    kids: 22, kids_min: 22, bedroom_min: 21, start: '22:00', start_we: '22:00', wake: '05:30', wake_we: '06:00'},
                   night_state: {phase: 'night'}
                 };
                 document.querySelector('samsung-heating-panel').hass = {
@@ -331,17 +341,23 @@ class Prehliadac(unittest.TestCase):
                   }
                 };
             }""")
-            page.wait_for_selector("canvas")
-            self.assertTrue(page.get_by_text("Spálňa").is_visible())
-            page.get_by_role("button", name="Nočný útlm", exact=True).click()
+            page.wait_for_selector("#trend")
+            self.assertTrue(page.locator('button[data-metric="room:spalna"]').is_visible())
+            page.locator('nav [data-view="night"]').click()
             self.assertTrue(page.get_by_text("Nočný útlm prebieha").is_visible())
             field = page.locator("input[name=kids]")
             self.assertEqual(field.input_value(), "22")
             field.fill("22.5")
+            page.locator("input[name=kids_min]").fill("21.5")
+            page.locator("input[name=bedroom_min]").fill("")
             page.get_by_role("button", name="Uložiť").click()
             page.wait_for_function("window.lastAction?.values.kids === '22.5'")
             page.get_by_text("Uložené do aplikácie kúrenia.").wait_for()
             self.assertEqual(field.input_value(), "22.5")
+            self.assertEqual(page.evaluate("window.lastAction.values.kids_min"), 21.5)
+            self.assertIsNone(page.evaluate("window.lastAction.values.bedroom_min"))
+            self.assertEqual(page.locator("input[name=kids_min]").input_value(), "21.5")
+            self.assertEqual(page.locator("input[name=bedroom_min]").input_value(), "")
             self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 360)
             self.assertEqual(errors, [])
         finally:

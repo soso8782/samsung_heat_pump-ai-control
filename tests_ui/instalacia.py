@@ -6,7 +6,7 @@ import hashlib, os, secrets, shutil, socket, sqlite3, subprocess, sys, tempfile,
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COOKIE = "kurenie_session"
 ADMIN_PW = "test-heslo-123"
-SKIP_DIRS = {".git", ".github", "tests_ui", "tests_ha", "docs", "custom_components", "esphome", "__pycache__", "systemd"}
+SKIP_DIRS = {".git", ".github", "tests_ui", "tests_ha", "docs", "esphome", "__pycache__", "systemd"}
 
 
 def free_port():
