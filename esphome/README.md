@@ -107,3 +107,9 @@ Keep your local wrapper, entity overrides and `secrets.yaml`. Replace the base p
 After [configuring the profile](../README.md), verify the ESP clock, encrypted HA API connection, **Profil HA aktívny** and the monitored temperature. The server writes a timestamp, exact option name and °C to `sensor.kurenie_m5stack_tc_profil_v1`. Every five seconds the ESP checks the name, time and range. Invalid messages or readings at least 150 seconds old restore the original sensor. Keep that sensor configured.
 
 **Reference room.** The “Riadiaca izba” select in `m5stack-tc.yaml` decides which sensor the room control follows; the web switches it when an admin clicks a room in the Rooms card. The app pairs an option with a room by name – “<room name>” or “<room name> (<sensor>)” when the room has several sensors. When adding a room/sensor, add the option to the select and a branch to the `riadiaca_nastav` script (same order), and give the sensor an `id` and `on_value` like the others.
+
+## Zigbee2MQTT · 3.2.0
+
+Use Zigbee2MQTT directly for temperatures and supported radiator valves. M5Stack firmware 3.2.0 accepts reference-room updates even while Home Assistant is unavailable.
+
+With HA and MQTT online run `python3 z2m_link.py` from the heating server application directory. Check the printed entities. Set `DIRECT_Z2M=1` in `config.env` and add `DIRECT_ESP=1` after installing firmware 3.2.0. Restart the agent and collector. Repeat binding after device renames. Disable these options to revert to HA transport. Use the ESP web interface only on a trusted LAN. The direct path requires both the MQTT broker and Zigbee2MQTT. If fresh reports are unavailable the collector tries HA. Readings expire after one hour for thermometers or three hours for valve state. Non-MQTT devices and some advanced valve settings require HA.

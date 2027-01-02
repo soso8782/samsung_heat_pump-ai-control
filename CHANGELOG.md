@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.8.0] – 2027-01-02
+
+- Use Zigbee2MQTT directly for temperatures and supported radiator valves. M5Stack firmware 3.2.0 accepts reference-room updates even while Home Assistant is unavailable.
+
 ## [4.7.0] – 2027-01-01
 
 - Choose the automatic night schedule scope in **Radiator valves** or night settings. **Valves only** changes selected radiator targets. **Whole house** adjusts only the house target or heating water offset, depending on heat pump regulation. **Combined** preserves the previous behavior and controls both.

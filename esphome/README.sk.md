@@ -105,3 +105,9 @@ Zachovaj lokálny YAML s vlastnými entitami aj `secrets.yaml`. Nahraď základn
 Po [nastavení profilu](../README.sk.md) over čas na ESP, pripojenie cez šifrované API HA, hodnotu **Profil HA aktívny** a sledovanú teplotu. Server zapisuje do `sensor.kurenie_m5stack_tc_profil_v1` čas, presný názov možnosti a °C. ESP každých päť sekúnd kontroluje názov, čas a rozsah. Pri neplatnom pakete alebo veku aspoň 150 sekúnd použije pôvodné čidlo. Zachovaj ho aj pri používaní profilu.
 
 **Riadiaca izba.** Select „Riadiaca izba“ v `m5stack-tc.yaml` určuje, podľa ktorého čidla beží izbová regulácia; web ho prepína kliknutím na izbu v karte Izby (správca). Aplikácia páruje možnosť s izbou podľa názvu – „<názov izby>“ alebo „<názov izby> (<čidlo>)“, ak má izba viac čidiel. Pri pridaní izby/čidla doplň možnosť do selectu aj vetvu v skripte `riadiaca_nastav` (rovnaké poradie) a čidlu daj `id` a `on_value` ako ostatným.
+
+## Zigbee2MQTT · 3.2.0
+
+Kúrenie dokáže prijímať teploty a ovládať podporované hlavice priamo cez Zigbee2MQTT. Firmvér M5Stack 3.2.0 prijíma teplotu riadiacej izby aj pri výpadku Home Assistanta.
+
+Na serveri kúrenia spusti `python3 z2m_link.py` v priečinku aplikácie, kým sú dostupné HA aj MQTT. Skontroluj vypísané entity. V `config.env` nastav `DIRECT_Z2M=1` a po nahratí firmvéru 3.2.0 aj `DIRECT_ESP=1`. Reštartuj agenta a zberač. Po premenovaní zariadení spárovanie zopakuj. Vypnutím volieb sa vráti pôvodná cesta cez HA. Webové rozhranie ESP používaj len v dôveryhodnej lokálnej sieti. Priame spojenie vyžaduje funkčný MQTT broker aj Zigbee2MQTT. Ak chýba čerstvé meranie, zberač skúsi HA. Limit je hodina pre teplomery a tri hodiny pre stav hlavíc. Zariadenia mimo MQTT a niektoré pokročilé funkcie hlavíc vyžadujú HA.

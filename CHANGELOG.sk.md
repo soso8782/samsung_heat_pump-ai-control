@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.8.0] – 2027-01-02
+
+- Kúrenie dokáže prijímať teploty a ovládať podporované hlavice priamo cez Zigbee2MQTT. Firmvér M5Stack 3.2.0 prijíma teplotu riadiacej izby aj pri výpadku Home Assistanta.
+
 ## [4.7.0] – 2027-01-01
 
 - Vyber rozsah automatického nočného útlmu v záložke **Hlavice** alebo v nastaveniach nočného režimu. **Iba hlavice** upraví vybrané radiátory. **Celý dom** upraví iba cieľ domu alebo posun vody podľa regulácie tepelného čerpadla. **Kombinovaný** zachová pôvodné správanie a ovláda oboje.

@@ -4,7 +4,7 @@
 
 substitutions:
   # verzia firmvéru: web ju porovná s FW_MIN v app.py; pri zmene konfigurácie, ktorú web potrebuje, ju zvýš
-  fw_verzia: "3.1.1"
+  fw_verzia: "3.2.0"
   # --- Nastavenia inštalácie: tento súbor needitujte, hodnoty prepíšte v lokálnom obale
   # m5stack-tc.local.yaml (vzor: m5stack-tc.local.example.yaml). Tu sú predvolené hodnoty.
   esp_ip: 192.168.1.199   # IP adresa ESP vo vašej sieti (ESP_URL v config.env)
@@ -72,6 +72,8 @@ logger:
   level: INFO
 
 api:
+  # Local regulation must continue without an HA API client.
+  reboot_timeout: 0s
   encryption:
     key: !secret m5stack_tc_api_key
 
@@ -1386,6 +1388,18 @@ script:
 #########################################################################
 # TEXTOVÉ SENZORY (Stav 3-cestného ventilu)
 #########################################################################
+# Volatile local collector heartbeat. Never restore an old room temperature at boot.
+text:
+  - platform: template
+    name: "Kurenie room feed"
+    id: room_feed_local
+    entity_category: config
+    mode: text
+    min_length: 0
+    max_length: 96
+    optimistic: true
+    restore_value: false
+
 text_sensor:
   # One heartbeat per minute. Never persist a remote temperature across restarts.
   - platform: homeassistant
@@ -1627,17 +1641,22 @@ sensor:
     lambda: |-
       auto clock = id(homeassistant_time).now();
       if (!clock.is_valid()) clock = id(sntp_time).now();
-      if (!clock.is_valid() || !api::global_api_server->is_connected()) return NAN;
-      const auto &packet = id(profil_ha_packet).state;
-      auto a = packet.find('|');
-      if (a == std::string::npos || a != 10) return NAN;
-      auto b = packet.find('|', a + 1);
-      if (b == std::string::npos || packet.substr(a + 1, b - a - 1) != id(riadiaca_izba).current_option()) return NAN;
-      auto ts = parse_number<uint32_t>(packet.substr(0, a));
-      auto temp = parse_number<float>(packet.substr(b + 1));
-      if (!ts || !temp || !std::isfinite(*temp) || *temp < 5 || *temp > 35) return NAN;
-      int64_t age = int64_t(clock.timestamp) - int64_t(*ts);
-      return age >= 0 && age < 150 ? *temp : NAN;
+      if (!clock.is_valid()) return NAN;
+      auto decode = [&](const std::string &packet) -> float {
+        auto a = packet.find('|');
+        if (a == std::string::npos || a != 10) return NAN;
+        auto b = packet.find('|', a + 1);
+        if (b == std::string::npos || packet.substr(a + 1, b - a - 1) != id(riadiaca_izba).current_option()) return NAN;
+        auto ts = parse_number<uint32_t>(packet.substr(0, a));
+        auto temp = parse_number<float>(packet.substr(b + 1));
+        if (!ts || !temp || !std::isfinite(*temp) || *temp < 5 || *temp > 35) return NAN;
+        int64_t age = int64_t(clock.timestamp) - int64_t(*ts);
+        return age >= 0 && age < 150 ? *temp : NAN;
+      };
+      float direct = decode(id(room_feed_local).state);
+      if (std::isfinite(direct)) return direct;
+      if (!api::global_api_server->is_connected()) return NAN;
+      return decode(id(profil_ha_packet).state);
 
   # Šablónový senzor pre webserver ESP32 a Home Assistant: teplota riadiacej izby (zdroj podľa selectu „Riadiaca izba“).
   # Názov entity ostáva kvôli histórii a profilu aplikácie, aj keď je riadiaca iná izba.

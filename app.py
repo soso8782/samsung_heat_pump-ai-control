@@ -1100,7 +1100,11 @@ def mqtt_get(cfg, c):
         port = int(cfg.get("MQTT_PORT") or 1883)
     except ValueError:
         port = 1883
-    return {"host": cfg.get("MQTT_HOST", ""), "port": port, "user": cfg.get("MQTT_USER", ""), "pass_set": bool(cfg.get("MQTT_PASS")),
+    import z2m_link
+    devices = z2m_link.snapshot(cfg)
+    direct = {kind: [sum(1 for k,v in devices.items() if k.startswith(kind+".") and v["data"]),
+                     sum(1 for k in devices if k.startswith(kind+"."))] for kind in ("sensor","climate")}
+    return {"direct": direct, "host": cfg.get("MQTT_HOST", ""), "port": port, "user": cfg.get("MQTT_USER", ""), "pass_set": bool(cfg.get("MQTT_PASS")),
             "base": cfg.get("MQTT_BASE") or "zigbee2mqtt",
             "status": {"connected": get_state(c, "mqtt_connected", "0") == "1", "last_msg": num("mqtt_last_msg"),
                        "last_contact": num("mqtt_last_contact"), "error": get_state(c, "mqtt_error", "") or "", "matched": matched}}

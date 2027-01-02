@@ -126,6 +126,10 @@ def _request(cfg, method, path, body=None):
 
 
 def _read(cfg, entity):
+    import z2m_link
+    direct = z2m_link.valve(cfg, entity)
+    if direct is not None:
+        return direct
     data = _request(cfg, "GET", "/api/states/" + urllib.parse.quote(entity, safe="."))
     if not isinstance(data, dict) or data.get("state") in ("unknown", "unavailable", None):
         raise OSError("radiator state unavailable: " + entity)
@@ -140,6 +144,9 @@ def _read(cfg, entity):
 
 
 def _write(cfg, entity, target):
+    import z2m_link
+    if z2m_link.command(cfg, entity, "temperature", target):
+        return
     _request(cfg, "POST", "/api/services/climate/set_temperature", {
         "entity_id": entity, "temperature": target,
     })

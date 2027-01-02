@@ -40,7 +40,7 @@ CONTROLS = {
 LEGACY = {"spalna": "bedroom", "detska": "kids"}
 
 
-def inventory(cfg):
+def ha_inventory(cfg):
     raw = room_feed.post(cfg, "template", {"template": TEMPLATE})
     if not isinstance(raw, list):
         raise ValueError()
@@ -83,6 +83,52 @@ def inventory(cfg):
         result[entity] = dict(entity=entity, key=key, name=name, area=area or "", model=model,
                               current=a.get("current_temperature"), unit=unit, mode=mode,
                               target=a.get("temperature"), fields=fields)
+    return result
+
+
+def inventory(cfg):
+    import z2m_link
+    direct = z2m_link.snapshot(cfg)
+    try:
+        result = ha_inventory(cfg)
+    except (OSError, RuntimeError, ValueError, KeyError):
+        if not direct:
+            raise
+        result = {}
+    mapped = radiatory.entities(cfg)
+    for eid, row in direct.items():
+        if not eid.startswith("climate.") or not row["target"]:
+            continue
+        data = row["data"]
+        goal = data.get(row["target"])
+        mode = data.get("system_mode", "unavailable")
+        if eid not in result:
+            controls = row["controls"]
+            fields = [
+                dict(id="mode",kind="select",label="mode",unit="",options=controls["system_mode"]["values"],value=mode),
+                dict(id="temperature",kind="number",label="target",unit="°C",options=[],low=5,high=30,
+                     step=.5,value=goal)]
+            for prop, spec in controls.items():
+                if prop=="preset" and prop in data and spec.get("values"):
+                    fields.append(dict(id=prop, kind="select",label=prop,options=spec["values"],unit="",value=data[prop]))
+                if "value_on" in spec and prop in data:
+                    fields.append(dict(id="switch."+eid.split(".")[1]+"_"+prop, kind="switch",label=prop,
+                                       options=[], unit="", value="on" if data[prop]==spec["value_on"] else "off"))
+            if "battery" in data:
+                fields.append(dict(id="sensor."+eid.split(".")[1]+"_battery",kind="read",
+                                   label="battery",unit="%",value=data["battery"]))
+            result[eid] = dict(entity=eid, key=mapped.get(eid,eid), name=row["name"], area="", model="Zigbee2MQTT",
+                               unit="°C", fields=fields, mode=mode, target=goal, current=data.get("local_temperature"))
+        if data:
+            device=result[eid]
+            device.update(mode=mode, target=goal, transport="MQTT", current=data.get("local_temperature",device.get("current")))
+            for field in device["fields"]:
+                if field["id"] in ("mode","temperature"):
+                    field["value"] = mode if field["id"]=="mode" else goal
+                elif field["id"]=="preset" and data.get("preset") in field["options"]:
+                    field["value"] = data["preset"]
+                elif field["kind"]=="switch" and field["label"] in data and field["label"] in row["controls"]:
+                    field["value"]="on" if data[field["label"]]==row["controls"][field["label"]]["value_on"] else "off"
     return result
 
 
@@ -185,6 +231,15 @@ def update(cfg, c, devices, body):
     if action != "control" or is_dry(cfg):
         raise ValueError()
     path, data = service(row, body.get("field"), body.get("value"))
+    import z2m_link
+    field = body["field"]
+    if path.startswith("switch/"):
+        field = next(f["label"] for f in row["fields"] if f["id"] == field)
+    if field in ("temperature", "mode", "preset", "child_lock", "window_detection", "valve_detection", "schedule"):
+        if z2m_link.command(cfg, row["entity"], field, body["value"]):
+            return
+    if row["model"] == "Zigbee2MQTT":
+        raise ValueError("HA unavailable")
     room_feed.post(cfg, "services/" + path, data)
 
 

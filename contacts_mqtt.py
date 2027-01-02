@@ -136,7 +136,7 @@ class Mapper:
         return self.m.get(slug(name))
 
 
-def handle(c, mapper, base, topic, payload, retain, now=None):
+def handle(c, mapper, base, topic, payload, retain, now=None, *, bound=None):
     """Spracuje jednu správu. Vracia entity_id, ak sa stav zmenil, inak None."""
     now = int(now or time.time())
     if retain or not topic.startswith(base + "/"):
@@ -147,7 +147,7 @@ def handle(c, mapper, base, topic, payload, retain, now=None):
     st = contact_state(payload)
     if st is None:
         return None
-    eid = mapper.get(c, name, now)
+    eid = bound or mapper.get(c, name, now)
     if not eid:
         return None
     status["last_contact"] = now
@@ -176,6 +176,10 @@ def run_once(cfg, stop=None, reload0=None):
         t, _, body = read_packet(sock)
         if t != 2 or len(body) < 2 or body[1] != 0:
             raise ConnectionError("broker odmietol pripojenie (kód %s)" % (body[1] if len(body) > 1 else "?"))
+        import z2m_link
+        mapping = z2m_link.bindings(cfg,c) if z2m_link.enabled(cfg) else {}
+        if mapping:
+            sock.sendall(build_subscribe(2, base + "/bridge/devices"))
         sock.sendall(build_subscribe(1, base + "/+"))
         status.update(connected=True, error="")
         put_state(c, "mqtt_error", "")
@@ -190,7 +194,27 @@ def run_once(cfg, stop=None, reload0=None):
                 if t == 3:
                     put_state(c, "mqtt_last_msg", int(last_rx), STATE_EVERY, last_rx)
                     topic, payload, retain = parse_publish(flags, body)
-                    handle(c, mapper, base, topic, payload, retain)
+                    if topic == base + "/bridge/devices" and mapping:
+                        registry = {d.get("friendly_name"): d.get("ieee_address") for d in json.loads(payload)
+                                    if not d.get("disabled")}
+                        for name, row in mapping.items():
+                            row["verified"] = registry.get(name) == row["ieee"]
+                            if not row["verified"]:
+                                c.execute("DELETE FROM state WHERE k=?", ("z2m:" + row["entity"],))
+                        c.commit()
+                        continue
+                    name = topic[len(base)+1:]
+                    bound = None
+                    if name in mapping:
+                        if not mapping[name].get("verified"):
+                            continue
+                        try:
+                            bound = z2m_link.ingest(c, mapping, name, payload, retain, last_rx)
+                        except (ValueError,TypeError):
+                            continue
+                        if not bound:
+                            continue
+                    handle(c, mapper, base, topic, payload, retain, bound=bound)
             except socket.timeout:
                 pass
             now = time.time()

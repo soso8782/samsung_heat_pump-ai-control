@@ -4055,6 +4055,7 @@ function renderMqtt(m) {
   $("#mqdot").className = "dot " + (!conf ? "grey" : st.connected ? "ok" : "bad");
   $("#mqstat").textContent = !conf ? t("nastavenia.mq_nenastavene") : st.connected ? t("spolocne.pripojene") : t("spolocne.nepripojene");
   const info = [];
+  if (m.direct?.sensor?.[1] || m.direct?.climate?.[1]) info.push(t("nastavenia.mq_priamo", {temps:m.direct.sensor.join("/"), valves:m.direct.climate.join("/")}));
   if (st.last_msg) info.push(t("nastavenia.mq_posledna_sprava", {v: mqAgo(st.last_msg)}));
   if (st.last_contact) info.push(t("nastavenia.mq_posledna_zmena", {v: mqAgo(st.last_contact)}));
   if (st.error && !st.connected) info.push(esc(t("nastavenia.mq_posledna_chyba", {v: st.error})));

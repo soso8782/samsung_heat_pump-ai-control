@@ -50,7 +50,19 @@ def read(cfg, rooms):
     ids = sorted({e for r in rooms for e in r['ha'] if re.fullmatch(r'sensor\.[a-z0-9_]+', e)})
     if not ids:
         return {}
-    rows = post(cfg, "template", {"template": TEMPLATE.replace("IDS", json.dumps(ids))})
+    import z2m_link
+    direct = z2m_link.snapshot(cfg)
+    try:
+        rows = post(cfg, "template", {"template": TEMPLATE.replace("IDS", json.dumps(ids))})
+    except (OSError, ValueError, RuntimeError, KeyError):
+        if not direct:
+            raise
+        rows = []
+    # Keep configured sensor order. Direct samples override the HA copy of the same sensor.
+    for eid in ids:
+        row = direct.get(eid)
+        if row and "temperature" in row["data"]:
+            rows.append([eid, row["data"]["temperature"], "°C", row["ts"]])
     return choose(rooms, rows, time.time())
 
 
@@ -89,8 +101,23 @@ def publish(cfg, profile, selected):
     if matches != [ref] or '|' in option:
         return
     value, key = selected[ref['kluc']]
-    post(cfg, 'states/' + FEED, {'state': f'{int(time.time())}|{option}|{value:.2f}',
-         'attributes': {'source': key, 'room': ref['kluc'], 'friendly_name': 'Kúrenie M5Stack profil'}})
+    packet = f'{int(time.time())}|{option}|{value:.2f}'
+    delivered = False
+    if cfg.get("DIRECT_ESP") == "1":
+        url = cfg["ESP_URL"].rstrip("/") + "/text/Kurenie%20room%20feed/set?"
+        req = urllib.request.Request(url + urllib.parse.urlencode({"value": packet}), data=b"")
+        try:
+            with urllib.request.build_opener(NoRedirect).open(req, timeout=3) as response:
+                response.read(256)
+                delivered = True
+        except OSError:
+            pass  # The HA copy remains available on older firmware.
+    try:
+        post(cfg, 'states/' + FEED, {'state': packet,
+             'attributes': {'source': key, 'room': ref['kluc'], 'friendly_name': 'Kúrenie M5Stack profil'}})
+    except (OSError, ValueError, RuntimeError, KeyError):
+        if not delivered:
+            raise
 
 
 def overlay(rows, health, ts, profile, selected):
