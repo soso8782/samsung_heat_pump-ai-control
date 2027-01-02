@@ -1,5 +1,9 @@
 const strings = {
   sk: {
+    ventilation: "Vetranie", ignore: "Ignorovať do zatvorenia", resume: "Obnoviť sledovanie",
+    ignored: "Ignorované", noOpen: "Žiadne hlásené otvorenie.",
+    ventHelp: "Ak je okno už zatvorené, môžeš hlásenie ignorovať. Kúrenie a upozornenia ho opäť zohľadnia, keď čidlo nahlási zatvorenie.",
+    ventSaved: "Sledovanie bolo aktualizované aj v Kúrení.",
     title: "Zariadenia podľa izieb", load: "Načítať zariadenia", refresh: "Obnoviť zoznam",
     temperature: "Teplomer", radiator: "Hlavica alebo termostat", window: "Okno alebo dvere",
     search: "Hľadať podľa názvu alebo oblasti", device: "Zariadenie",
@@ -16,6 +20,10 @@ const strings = {
     unsupported: "Pre priraďovanie zariadení aktualizuj server Kúrenia na verziu 4.3.7 alebo novšiu.",
   },
   en: {
+    ventilation: "Ventilation", ignore: "Ignore until closed", resume: "Resume monitoring",
+    ignored: "Ignored", noOpen: "No openings reported.",
+    ventHelp: "If the window is already closed, ignore its reading until the sensor reports closed. Heating and alerts will then resume using it.",
+    ventSaved: "Monitoring has been updated in Heating.",
     title: "Devices by room", load: "Load devices", refresh: "Refresh list",
     temperature: "Thermometer", radiator: "Radiator valve or thermostat", window: "Window or door",
     search: "Search by name or area", device: "Device",
@@ -42,7 +50,8 @@ class HeatingSensorSetup extends HTMLElement {
     this.attachShadow({mode: "open"});
   }
 
-  configure({language, request, onSave}) {
+  configure({language, request, onSave, showVentilation = false}) {
+    this.showVentilation = showVentilation;
     this.labels = strings[language?.startsWith("sk") ? "sk" : "en"];
     this.request = request;
     this.onSave = onSave;
@@ -79,6 +88,7 @@ class HeatingSensorSetup extends HTMLElement {
           this.shadowRoot.activeElement?.matches("input, select, button")) return;
       if (JSON.stringify(previous.rooms) === JSON.stringify(current.rooms) &&
           previous.restart_required === current.restart_required && previous.can_prioritize === current.can_prioritize &&
+          JSON.stringify(previous.ventilation) === JSON.stringify(current.ventilation) &&
           JSON.stringify(previous.window_states) === JSON.stringify(current.window_states)) return;
       this.data = {...previous, ...current};
       this.render();
@@ -93,6 +103,8 @@ class HeatingSensorSetup extends HTMLElement {
     if (this.busy) return;
     this.busy = true;
     const l = this.labels;
+    const vent = body?.action === "ignore_window";
+    const quick = vent || body?.prioritize;
     this.message = l.loading;
     this.render();
     try {
@@ -104,15 +116,15 @@ class HeatingSensorSetup extends HTMLElement {
           this.data = null;
           return;
         }
-        this.message = result.reference ? l.reference : l.saved;
+        this.message = vent ? l.ventSaved : result.reference ? l.reference : l.saved;
       } else {
         this.message = "";
       }
-      const result = await this.request(body?.prioritize ? {view: "assignments"} : undefined);
-      if (!Array.isArray(result.rooms) || (!body?.prioritize && !Array.isArray(result.devices))) {
+      const result = await this.request(quick ? {view: "assignments"} : undefined);
+      if (!Array.isArray(result.rooms) || (!quick && !Array.isArray(result.devices))) {
         throw new Error(result.error === "not found" ? l.unsupported : result.error || l.failed);
       }
-      this.data = body?.prioritize ? {...this.data, ...result} : result;
+      this.data = quick ? {...this.data, ...result} : result;
       if (body && !body.restart) {
         this.edit = null;
         this.onSave?.();
@@ -140,6 +152,20 @@ class HeatingSensorSetup extends HTMLElement {
     select.value = items.some(item => item.id === previous) ? previous : "";
   }
 
+  ventilation() {
+    const rows = this.data?.ventilation, l = this.labels;
+    if (!this.showVentilation || !Array.isArray(rows)) return "";
+    return `<article class="room ventilation"><h4>${esc(l.ventilation)}</h4>
+      <p class="muted">${esc(rows.length ? l.ventHelp : l.noOpen)}</p>
+      <ul>${rows.map(r => {
+        const action = r.ignored ? l.resume : l.ignore;
+        const reading = r.state === "on" ? l.open + " · " + Number(r.open_min) + " min" : l.unavailable;
+        return `<li><div><b>${esc(r.label)}</b><small>${esc(reading)}${r.ignored ? " · " + esc(l.ignored) : ""}</small></div>
+          <button data-vent="${esc(r.entity_id)}" data-since="${Number(r.since)}" data-ignore="${!r.ignored}"
+            aria-label="${esc(action + " – " + r.label)}" ${this.busy || this.edit ? "disabled" : ""}>${esc(action)}</button></li>`;
+      }).join("")}</ul></article>`;
+  }
+
   roomCard(room, catalog) {
     const l = this.labels;
     const radiator = room.radiator && (room.radiator_configured || catalog.has(room.radiator) || !this.data.can_replace)
@@ -156,9 +182,10 @@ class HeatingSensorSetup extends HTMLElement {
           ${ids.length ? `<ul>${ids.map((id, i) => {
             const item = catalog.get(id);
             const state = this.data.window_states?.[id];
+            const ignored = kind === "window" && this.data.ventilation?.some(r => r.entity_id === id && r.ignored);
             const detail = kind === "temperature" ? (i === 0 ? l.primary : l.backup)
               : kind === "window" && state ? (state === "on" ? l.open : state === "off" ? l.closed : l.unavailable) : "";
-            return `<li><div><b>${esc(item?.name || id)}</b><small>${esc([item?.area, detail].filter(Boolean).join(" · ") || (item ? id : ""))}</small></div>
+            return `<li><div><b>${esc(item?.name || id)}</b><small>${esc([item?.area, detail, ignored && l.ignored].filter(Boolean).join(" · ") || (item ? id : ""))}</small></div>
               <div class="row-actions">
               ${kind === "temperature" && i > 0 && this.data.can_prioritize ? `<button data-priority-room="${esc(room.key)}" data-priority-entity="${esc(id)}"
                 aria-label="${esc(l.prioritize + " " + (item?.name || id))}" ${this.busy ? "disabled" : ""}>${esc(l.prioritize)}</button>` : ""}
@@ -209,13 +236,20 @@ class HeatingSensorSetup extends HTMLElement {
       .primary{background:var(--primary-color,var(--copper,#08749c));color:var(--text-primary-color,var(--on-copper,#fff));border:none}
       .actions{justify-content:flex-start;margin:8px 0} form{padding:10px 0 0} fieldset{margin:0;padding:0;border:0;min-width:0}
       .notice{margin:8px 0}
+      .ventilation{margin:10px 0}.ventilation li{flex-wrap:wrap}.ventilation button{min-height:44px;white-space:normal}
+      .ventilation li div{overflow-wrap:anywhere}
       </style><div class="bar"><h3>${esc(l.title)}</h3>
       <button id="load" ${this.busy ? "disabled" : ""}>${esc(this.data ? l.refresh : l.load)}</button></div>
       <p class="notice" role="status">${esc(this.message)}</p>
       ${this.data && !this.data.can_replace ? `<p class="notice">${esc(l.upgradeEdit)}</p>` : ""}
       ${this.data?.restart_required ? `<p>${esc(l.pending)}</p><div class="actions"><button id="restart" ${this.busy ? "disabled" : ""}>${esc(l.restart)}</button></div>` : ""}
+      ${this.ventilation()}
       <div class="rooms">${(this.data?.rooms || []).map(room => this.roomCard(room, catalog)).join("")}</div>`;
     root.querySelector("#load").onclick = () => this.operate();
+    root.querySelectorAll("[data-vent]").forEach(button => button.onclick = () => {
+      this.operate({action: "ignore_window", entity_id: button.dataset.vent,
+        since: Number(button.dataset.since), ignore: button.dataset.ignore === "true"});
+    });
     root.querySelectorAll("[data-priority-entity]").forEach(button => button.onclick = () => {
       this.operate({room: button.dataset.priorityRoom, kind: "temperature",
         entity: button.dataset.priorityEntity, prioritize: true});

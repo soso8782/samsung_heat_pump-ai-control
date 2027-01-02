@@ -401,6 +401,17 @@ class Prehliadac(unittest.TestCase):
                 document.querySelector('samsung-heating-panel').hass = {
                   language: 'sk',
                   callWS: async msg => {
+                    if (msg.type.endsWith('/sensor_setup')) {
+                      if (msg.values.action) {
+                        window.ventChange = msg.values;
+                        window.ignored = msg.values.ignore;
+                        return {ok:true};
+                      }
+                      return {rooms:[{key:'spalna',name:'Spálňa',temperature:[],windows:['binary_sensor.window']}],
+                        devices:[],can_replace:true,window_states:{'binary_sensor.window':'on'},
+                        ventilation:[{entity_id:'binary_sensor.window',label:'Balkón',state:'on',
+                          since:1800000000,open_min:12,ignored:!!window.ignored}]};
+                    }
                     if (msg.type.endsWith('/valves')) {
                       if (msg.values.action) {
                         window.valveChange = msg.values;
@@ -446,6 +457,17 @@ class Prehliadac(unittest.TestCase):
             page.wait_for_function("window.valveChange?.enabled")
             self.assertEqual(page.evaluate("window.valveChange"), {
                 "action": "night", "entity": "climate.hall", "enabled": True, "goal": 19.5})
+            page.locator('nav [data-view="sensors"]').click()
+            page.get_by_role("button", name="Ignorovať do zatvorenia – Balkón").click(timeout=5000)
+            resume = page.get_by_role("button", name="Obnoviť sledovanie – Balkón")
+            resume.wait_for(timeout=5000)
+            self.assertEqual(page.evaluate("window.ventChange"), {
+                "action": "ignore_window", "entity_id": "binary_sensor.window", "since": 1800000000, "ignore": True})
+            resume.click()
+            page.wait_for_function("window.ventChange.ignore === false")
+            page.wait_for_selector('[data-ignore="true"]')
+            page.evaluate("window.ignored=true; window.dispatchEvent(new Event('focus'))")
+            resume.wait_for(timeout=5000)
             self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 360)
             self.assertEqual(errors, [])
         finally:

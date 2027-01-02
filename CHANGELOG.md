@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.8.2] – 2027-01-02
+
+- Share ignored window readings between the heating app and the Home Assistant sidebar (integration 2.16.0).
+
 ## [4.8.1] – 2027-01-02
 
 - Admins can ignore a stuck window reading from Overview or Sensors → Windows and doors. Heating, ventilation statistics and reminders resume when the sensor reports closed or monitoring is restored manually.

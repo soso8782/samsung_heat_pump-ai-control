@@ -67,6 +67,23 @@ class SensorSetupTests(unittest.TestCase):
         self.assertEqual(group["sensors"][0]["entity_id"], contact["id"])
         self.assertTrue(group["sensors"][0]["enabled"])
 
+    def test_shared_window_override(self):
+        eid = "binary_sensor.window"
+        contact = {"id": eid, "name": "Window", "dc": "window", "state": "on"}
+        with patch.object(contacts, "fetch", return_value=[contact]):
+            self.assertEqual(self.assign("spalna", "window", eid)[0], 200)
+        since = sensor_setup.assignments(self.cfg)["ventilation"][0]["since"]
+        body = dict(action="ignore_window", entity_id=eid, since=since, ignore=True)
+        self.assertEqual(sensor_setup.assign(self.cfg, body, "sk")[0], 200)
+        with closing(common.adb(self.cfg)) as db:
+            self.assertFalse(contacts.open_now(db))
+            self.assertTrue(contacts.ignore_open(db, eid, since, False))
+            self.assertFalse(sensor_setup.assignments(self.cfg)["ventilation"][0]["ignored"])
+            contacts.set_one(db, eid, "off", since + 1)
+            contacts.set_one(db, eid, "on", since + 2)
+        self.assertEqual(sensor_setup.assign(self.cfg, body, "sk")[0], 409)
+        self.assertFalse(sensor_setup.assignments(self.cfg)["ventilation"][0]["ignored"])
+
     def test_replace_window_turns_off_previous_contact(self):
         old = {"id": "binary_sensor.old", "name": "Old", "dc": "window", "state": "off"}
         new = {"id": "binary_sensor.new", "name": "New", "dc": "window", "state": "on"}

@@ -197,8 +197,7 @@ def status(cfg, role="admin", email=None, lang="sk"):
     try:
         out["season"] = contacts.season(c)
         out["windows_open"] = [{"label": o["label"], "group": o["group"], "minutes": o["minutes"], "room": o["room"]} for o in contacts.open_now(c, now)]
-        out["ventilation"] = [{k: d[k] for k in ("entity_id", "label", "state", "since", "ignored", "open_min")}
-                              for d in contacts.list_contacts(c, now) if d["enabled"] and (d["state"] == "on" or d["ignored"])]
+        out["ventilation"] = sensor_setup.ventilation(contacts.list_contacts(c, now))
         out["ha"] = contacts.ha_status(cfg, c, lang)
     except Exception:
         out["season"], out["windows_open"], out["ha"] = "zima", [], {"configured": False, "ok": False, "last_ok": None, "error": None, "count": None, "token_hint": ""}

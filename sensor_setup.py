@@ -56,11 +56,16 @@ def overview(cfg, lang):
     return 200, dict(assignments(cfg), devices=devices)
 
 
+def ventilation(rows):
+    return [{k: d[k] for k in ("entity_id", "label", "state", "since", "ignored", "open_min")}
+            for d in rows if d["enabled"] and (d["state"] == "on" or d["ignored"])]
+
+
 def assignments(cfg):
     profile = profil.load()
     rad = {room: entity for entity, room in radiatory.entities(cfg).items()}
     with closing(adb(cfg)) as db:
-        groups, _ = contacts.tree(db)
+        groups, ungrouped = contacts.tree(db)
     windows = {}
     window_states = {}
     for group in groups:
@@ -74,10 +79,17 @@ def assignments(cfg):
                   radiator=rad.get(r["kluc"], ""), radiator_configured=bool(cfg.get("RADIATOR_" + r["kluc"].upper())),
                   windows=windows.get(r["kluc"], []))
              for r in profile["izby"]]
-    return {"rooms": rooms, "window_states": window_states, "can_replace": True, "can_prioritize": True, "restart_required": profil.esp_s(profile) != S}
+    active = ventilation(ungrouped + [d for g in groups for d in g["sensors"]])
+    return {"rooms": rooms, "window_states": window_states, "ventilation": active,
+            "can_replace": True, "can_prioritize": True, "restart_required": profil.esp_s(profile) != S}
 
 
 def assign(cfg, body, lang):
+    if body.get("action") == "ignore_window":
+        with closing(adb(cfg)) as db:
+            if not contacts.ignore_open(db, body.get("entity_id"), body.get("since"), body.get("ignore")):
+                return 409, {"error": tr("spolocne.push_window_expired", lang)}
+        return 200, {"ok": True}
     key, kind, entity = (body.get(k) for k in ("room", "kind", "entity"))
     previous = body.get("previous")
     prioritize = body.get("prioritize") is True

@@ -1,5 +1,5 @@
 import "/samsung_heat_pump_ai_control_vacation.js?v=2.12.0";
-import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.11.0";
+import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.16.0";
 
 const domain = "samsung_heat_pump_ai_control";
 
@@ -625,7 +625,7 @@ class SamsungHeatingPanel extends HTMLElement {
       });
     }
     root.querySelector("heating-sensor-setup")?.configure({
-      language: this._hass.language,
+      language: this._hass.language, showVentilation: true,
       request: body => this._hass.callWS({
         type: domain + "/sensor_setup", entry_id: this.selected, values: body || {},
       }),
