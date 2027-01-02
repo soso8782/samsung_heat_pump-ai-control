@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.8.1] – 2027-01-02
+
+- Správca môže ignorovať chybné hlásenie otvoreného okna v Prehľade alebo v časti Čidlá → Okná a dvere. Kúrenie, štatistiky vetrania a upozornenia začnú čidlo opäť zohľadňovať po hlásení zatvorenia alebo ručnom obnovení sledovania.
+
 ## [4.8.0] – 2027-01-02
 
 - Kúrenie dokáže prijímať teploty a ovládať podporované hlavice priamo cez Zigbee2MQTT. Firmvér M5Stack 3.2.0 prijíma teplotu riadiacej izby aj pri výpadku Home Assistanta.

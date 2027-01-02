@@ -197,6 +197,8 @@ def status(cfg, role="admin", email=None, lang="sk"):
     try:
         out["season"] = contacts.season(c)
         out["windows_open"] = [{"label": o["label"], "group": o["group"], "minutes": o["minutes"], "room": o["room"]} for o in contacts.open_now(c, now)]
+        out["ventilation"] = [{k: d[k] for k in ("entity_id", "label", "state", "since", "ignored", "open_min")}
+                              for d in contacts.list_contacts(c, now) if d["enabled"] and (d["state"] == "on" or d["ignored"])]
         out["ha"] = contacts.ha_status(cfg, c, lang)
     except Exception:
         out["season"], out["windows_open"], out["ha"] = "zima", [], {"configured": False, "ok": False, "last_ok": None, "error": None, "count": None, "token_hint": ""}
@@ -1229,6 +1231,10 @@ def contacts_post(cfg, c, what, body, lang="sk"):
                 c.execute("INSERT INTO runs(ts,mode,status,stav,summary,actions) VALUES(?,?,?,?,?,?)",
                           (int(time.time()), get_state(c, "mode", "advise"), "info", None, tr("srv.app.sezona_log", i18n.home_lang(cfg), old=old, new=contacts.season(c)), "[]"))
                 c.commit()
+            return 200, {"ok": True}
+        if what == "ignore":
+            if not contacts.ignore_open(c, body.get("entity_id"), body.get("since"), body.get("ignore")):
+                return 409, {"error": tr("spolocne.push_window_expired", lang)}
             return 200, {"ok": True}
         if what == "sensor":
             eid = body.get("entity_id")

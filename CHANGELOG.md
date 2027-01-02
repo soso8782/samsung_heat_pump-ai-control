@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.8.1] – 2027-01-02
+
+- Admins can ignore a stuck window reading from Overview or Sensors → Windows and doors. Heating, ventilation statistics and reminders resume when the sensor reports closed or monitoring is restored manually.
+
 ## [4.8.0] – 2027-01-02
 
 - Use Zigbee2MQTT directly for temperatures and supported radiator valves. M5Stack firmware 3.2.0 accepts reference-room updates even while Home Assistant is unavailable.

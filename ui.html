@@ -641,6 +641,10 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
 #notification-detail{background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:16px;padding:20px;box-shadow:var(--shadow-pop);width:min(38rem,calc(100% - 2rem));max-height:85dvh;overflow:auto}
 #notification-detail::backdrop{background:rgba(0,0,0,.6)}
 #notification-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.ventbox{grid-column:1/-1;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);border-radius:16px;padding:14px 16px;margin:10px 0;overflow-wrap:anywhere}
+.ventrow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:12px}
+.ventrow .btn{white-space:normal;min-height:42px}
+.ventbox .sub{display:block;margin-top:4px}
 </style>
 </head>
 <body>
@@ -681,6 +685,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
 
 <main class="wrap" id="main" hidden>
   <div class="tab" id="tab-prehlad" role="tabpanel" aria-labelledby="tabl-prehlad" hidden>
+    <section id="vent-live" class="ventbox adm" hidden></section>
   <section class="dialsec usr" id="dialsec" aria-label="Cieľová teplota" data-i18n-attr="aria-label:prehlad.ciel_teplota">
     <div class="dialbox"><div class="dialring" aria-hidden="true"></div><svg id="dial" class="dial off" viewBox="0 0 300 300" role="slider" tabindex="0" aria-label="Cieľová teplota detskej izby" aria-valuemin="20" aria-valuemax="24.5" aria-valuenow="22" aria-valuetext="bez údaja" aria-disabled="true" data-i18n-attr="aria-label:prehlad.ciel_detska;aria-valuetext:spolocne.bez_udaja"></svg></div>
     <label class="haplbl" id="haplbl" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
@@ -981,6 +986,7 @@ svg.plot text.cml,.cplot text.cml{font-size:10.5px;fill:var(--ink-2)}
       <span class="sub" id="smsg" role="status"></span>
       <span class="hast"><span class="dot" id="hadot3"></span><span id="hastat3" data-i18n="spolocne.nacitavam_m">načítavam…</span></span>
     </div>
+    <section id="vent-settings" class="ventbox"></section>
     <div class="strip" id="strip-okna">
       <label><span data-i18n="cidla.upozornit_po">Upozorniť po </span><input type="number" class="in sm" id="ctnotify" min="1" max="240" step="1" inputmode="numeric"> <span data-i18n="cidla.min">min</span></label>
       <label><span data-i18n="cidla.pripominat">Pripomínať každých </span><input type="number" class="in sm" id="ctrepeat" min="0" max="240" step="1" inputmode="numeric" title="0 = nepripomínať" data-i18n-attr="title:cidla.nula_nepripominat"> <span data-i18n="cidla.min">min</span></label>
@@ -1563,7 +1569,31 @@ let curTab = null, dayStale = false;
 const loadedTabs = new Set();
 function syncTopH() { const t = $("#apptop"); if (t && t.offsetHeight) document.documentElement.style.setProperty("--top-h", t.offsetHeight + "px"); }
 if (window.ResizeObserver) new ResizeObserver(syncTopH).observe($("#apptop"));
+function renderVentilation(root, rows) {
+  const active = rows.filter(r => r.enabled !== false && (r.ignored || r.state === "on"));
+  root.hidden = root.id === "vent-live" ? !active.length : sSub !== "okna";
+  root.innerHTML = '<strong>' + t("cidla.vent_title") + '</strong><span class="sub">' +
+    t(active.length ? "cidla.vent_help" : "cidla.vent_empty") + '</span>' +
+    active.map(r => {
+      const reading = r.state === "on" ? t("cidla.otvorene_min", {n:r.open_min ?? 0}) : t("cidla.nedostupne");
+      const action = t(r.ignored ? "cidla.vent_resume" : "cidla.vent_ignore");
+      return `<div class="ventrow"><div><b>${esc(r.label)}</b><span class="sub">${reading}${r.ignored ? " · " + t("cidla.vent_ignored") : ""}</span></div>
+        <button type="button" class="btn sm" data-vent="${esc(r.entity_id)}" data-since="${Number(r.since)}" data-ignore="${!r.ignored}" aria-label="${esc(action + " – " + r.label)}">${action}</button></div>`;
+    }).join("");
+}
+for (const root of [$("#vent-live"), $("#vent-settings")]) root.addEventListener("click", async event => {
+  const b = event.target.closest("[data-vent]");
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const result = await api("api/contacts/ignore", {entity_id:b.dataset.vent, since:Number(b.dataset.since), ignore:b.dataset.ignore === "true"});
+    if (result.error) alert(result.error);
+    await Promise.all([loadStatus(), loadContacts(true)]);
+  } catch (e) { if (!e.auth) alert(t("nastavenia.ha_chyba_spojenia")); }
+  finally { b.disabled = false; }
+});
 function renderBadges(s) {
+  renderVentilation($("#vent-live"), s.ventilation || []);
   const wo = s.windows_open || [], b = $("#bd-cidla");
   b.hidden = !wo.length; b.textContent = wo.length; b.className = "tbadge" + (s.season === "leto" ? "" : " warn");
   b.title = wo.map(o => (o.group || "") + " – " + o.label + " (" + o.minutes + " min)").join("\n");
@@ -4233,7 +4263,8 @@ function buildWindows() {
     if (!vis.length && !editing) body += `<tr class="sr0"><td colspan="${COLS}" class="gsmall" style="padding:10px">${t("cidla.skupina_bez_senzorov")}</td></tr>`;
     for (const s of vis) {
       let cls, txt;
-      if (s.state === "on") { cls = leto ? "open" : "warn"; txt = t("cidla.otvorene_min", {n: s.open_min ?? 0}); }
+      if (s.ignored) { cls = "na"; txt = t("cidla.vent_ignored"); }
+      else if (s.state === "on") { cls = leto ? "open" : "warn"; txt = t("cidla.otvorene_min", {n: s.open_min ?? 0}); }
       else if (s.state === "off") { cls = "ok"; txt = t("cidla.zatvorene"); } else { cls = "na"; txt = t("cidla.nedostupne"); }
       body += `<tr class="sr${s.enabled ? "" : " off"}${sOpen.has(s.entity_id) ? " open" : ""}" data-e="${esc(s.entity_id)}"><td class="c-st"><span class="st"><i class="sdot ${cls}"></i><span class="stt ${cls}">${txt}</span></span></td>` +
         nameTd(s) + `<td class="c-grp">${grpSel(s, d)}</td><td class="c-sw">${swHtml(s)}</td><td class="c-more">${moreHtml(s)}</td></tr>` + (sOpen.has(s.entity_id) ? detailRow(s, COLS, false) : "");
@@ -4293,6 +4324,7 @@ function setSub(sub) {
   sSub = sub === "teploty" ? "teploty" : "okna";
   document.querySelectorAll("#subseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sub === sSub));
   document.querySelectorAll("#sfilter button").forEach(b => b.setAttribute("aria-pressed", b.dataset.fl === sFilter));
+  $("#vent-settings").hidden = sSub !== "okna";
   $("#strip-okna").hidden = sSub !== "okna"; if (sSub !== "okna") $("#ctnew").hidden = true;
   $("#tbl-okna").hidden = sSub !== "okna"; $("#strip-teploty").hidden = $("#tbl-teploty").hidden = sSub !== "teploty";
   sRender(sSub, true);
@@ -4304,6 +4336,7 @@ async function loadContacts(force) {
   if (!authed) return;
   if (r.error || !Array.isArray(r.groups)) { if (force) sSay(t("cidla.okna_zlyhali"), false); return; }
   ctData = r; renderHa(r.ha); sCounts();
+  renderVentilation($("#vent-settings"), ctAll());
   for (const [id, v] of [["#ctnotify", r.notify_min], ["#ctrepeat", r.repeat_min]]) if (document.activeElement !== $(id)) $(id).value = v;
   sRender("okna", !!force);
 }

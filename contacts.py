@@ -376,6 +376,8 @@ def set_one(c, eid, st, ts):
     if row is None:
         return False
     if row[0] == st:
+        if st == "off" and ignored(c, eid):
+            _record_event(c, eid, st, ts)
         c.execute("UPDATE contacts SET last_seen=? WHERE entity_id=?", (ts, eid))
         c.commit()
         return False
@@ -385,7 +387,42 @@ def set_one(c, eid, st, ts):
     return True
 
 
+def ignored(c, eid):
+    return get_state(c, "ignore_open:" + eid) is not None
+
+
+def ignore_open(c, eid, since, ignore, now=None):
+    """Only override the observed opening. Keep the raw contact intact."""
+    if not isinstance(eid, str) or type(since) is not int or type(ignore) is not bool:
+        return False
+    now = int(now or time.time())
+    with c:
+        c.execute("BEGIN IMMEDIATE")
+        row = c.execute("SELECT state FROM contacts WHERE entity_id=? AND since=? AND enabled=1",
+                        (eid, since)).fetchone()
+        if not row or (ignore and row[0] != "on"):
+            return False
+        key = "ignore_open:" + eid
+        if ignore:
+            c.execute("INSERT OR IGNORE INTO state(k,v) VALUES(?,?)", (key, str(now)))
+            mem = _load_mem(c)
+            if mem.pop(eid, None) is not None:
+                c.execute("UPDATE state SET v=? WHERE k='window_notified'", (json.dumps(mem),))
+        else:
+            c.execute("DELETE FROM state WHERE k=?", (key,))
+        _record_event(c, eid, row[0], now)
+    return True
+
+
 def _record_event(c, eid, state, ts):
+    # History measures actual ventilation time. Missing reports never cancel an override.
+    key = "ignore_open:" + eid
+    start = get_state(c, key)
+    if start is not None:
+        if state == "off" and ts >= int(start):
+            c.execute("DELETE FROM state WHERE k=?", (key,))
+        else:
+            state = "ignored"
     last = c.execute("SELECT state, ts FROM contact_events WHERE entity_id=? ORDER BY ts DESC, id DESC LIMIT 1", (eid,)).fetchone()
     if last is None or last[0] != state:
         c.execute("INSERT INTO contact_events(ts, entity_id, state) VALUES(?,?,?)", (max(int(ts), last[1] if last else 0), eid, state))
@@ -485,6 +522,7 @@ def list_contacts(c, now=None):
         d = dict(zip(SCOLS, r))
         d["enabled"] = bool(d["enabled"])
         d["label"] = (d["alias"] or "").strip() or d["ha_name"] or d["entity_id"]
+        d["ignored"] = ignored(c, d["entity_id"])
         d["open_min"] = max(0, (now - d["since"]) // 60) if d["state"] == "on" and d["since"] else None
         out.append(d)
     return out
@@ -609,7 +647,10 @@ def _intervals(c, a, b, now=None, only_enabled=True):
     gmap = {g["id"]: g for g in groups(c)}
     oid = other_id(c)
     ev = {}
-    for eid, st, ts in c.execute("SELECT entity_id, state, max(ts) FROM contact_events WHERE ts<? GROUP BY entity_id", (a,)):
+    for eid, st, ts in c.execute(
+            "SELECT entity_id, state, ts FROM contact_events WHERE id IN "
+            "(SELECT (SELECT id FROM contact_events WHERE entity_id=k.entity_id AND ts<? "
+            "ORDER BY ts DESC, id DESC LIMIT 1) FROM contacts k)", (a,)):
         ev.setdefault(eid, []).append((a, st))   # stav platný od `a`
     for eid, ts, st in c.execute("SELECT entity_id, ts, state FROM contact_events WHERE ts>=? AND ts<? ORDER BY ts, id", (a, b)):
         ev.setdefault(eid, []).append((ts, st))
@@ -696,7 +737,9 @@ def open_now(c, now=None):
     oid = other_id(c)
     gmap = {g["id"]: g for g in groups(c)}
     out = []
-    for eid, alias, hn, gid, since in c.execute("SELECT entity_id, alias, ha_name, group_id, since FROM contacts WHERE enabled=1 AND state='on' ORDER BY since"):
+    for eid, alias, hn, gid, since in c.execute(
+            "SELECT entity_id, alias, ha_name, group_id, since FROM contacts WHERE enabled=1 AND state='on' "
+            "AND NOT EXISTS (SELECT 1 FROM state WHERE k='ignore_open:' || contacts.entity_id) ORDER BY since"):
         g = gmap.get(gid) or gmap.get(oid) or {}
         out.append({"entity_id": eid, "label": (alias or "").strip() or hn or eid, "group": g.get("name"), "group_id": g.get("id"),
                     "room": g.get("room"), "minutes": max(0, (now - (since or now)) // 60), "since": since})
@@ -811,7 +854,7 @@ def check_notifications(cfg, c, now=None):
     for eid, (_e, alias, hn, gid, st, since, en, seen, confirmed) in rows.items():
         if not en or st != "on" or not since:
             continue
-        if confirmed:
+        if confirmed or ignored(c, eid):
             if eid in mem:
                 del mem[eid]
                 changed = True

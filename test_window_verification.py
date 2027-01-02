@@ -28,6 +28,43 @@ class WindowVerification(TestCase):
             self.db.commit()
         contacts.check_notifications(self.cfg, self.db, now)
 
+    def test_ignore_until_real_close(self):
+        eid = "binary_sensor.window"
+        now = self.now
+        self.check()
+        self.assertFalse(contacts.ignore_open(self.db, eid, now, True, now))
+        self.assertTrue(contacts.ignore_open(self.db, eid, now-1200, True, now+60))
+        self.assertTrue(contacts.list_contacts(self.db)[0]["ignored"])
+        self.assertEqual(contacts.open_now(self.db), [])
+        self.assertEqual(contacts.open_minutes_total(self.db, now, now+300, now=now+300), 1)
+        contacts.set_one(self.db, eid, "unavailable", now+110)
+        contacts.set_one(self.db, eid, "on", now+120)
+        self.check(1800)
+        self.assertEqual(self.send.call_count, 1)
+        self.assertEqual(contacts.open_now(self.db), [])
+        contacts.set_one(self.db, eid, "off", now+1810)
+        self.assertFalse(contacts.ignored(self.db, eid))
+        contacts.set_one(self.db, eid, "on", now+1820)
+        self.assertEqual(contacts.open_now(self.db)[0]["entity_id"], eid)
+        self.check(3100)
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_ha_poll_and_manual_resume(self):
+        eid = "binary_sensor.window"
+        now = self.now
+        self.assertTrue(contacts.ignore_open(self.db, eid, now-1200, True, now))
+        items = [{"id": e, "state": "on", "dc": "window"} for e in (eid, "binary_sensor.other")]
+        contacts.apply_items(self.db, items, now+10)
+        self.db.execute("UPDATE contacts SET enabled=1")
+        self.db.commit()
+        self.assertEqual([o["entity_id"] for o in contacts.open_now(self.db)], ["binary_sensor.other"])
+        self.assertTrue(contacts.ignore_open(self.db, eid, now+10, False, now+20))
+        self.assertEqual(len(contacts.open_now(self.db)), 2)
+        self.assertTrue(contacts.ignore_open(self.db, eid, now+10, True, now+25))
+        items[0]["state"] = "off"
+        contacts.apply_items(self.db, items, now+30)
+        self.assertFalse(contacts.ignored(self.db, eid))
+
     def test_sends_once_even_with_regular_reminders_disabled(self):
         self.check()
         self.assertIn("Je naozaj otvorené?", self.send.call_args.args[2])

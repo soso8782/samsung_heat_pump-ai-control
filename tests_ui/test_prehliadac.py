@@ -312,6 +312,33 @@ class Prehliadac(unittest.TestCase):
         visit_extras(zber, page)
         self.finish(zber, ctx)
 
+    def test_ventilation_override(self):
+        import sqlite3, time
+        eid = "binary_sensor.test_ventilation"
+        db = sqlite3.connect(self.inst.cfg["AGENT_DB"])
+        now = int(time.time())
+        db.execute("INSERT INTO contacts(entity_id,ha_name,enabled,state,since,last_seen,group_id) "
+                   "VALUES(?,?,1,'on',?,?,(SELECT min(id) FROM contact_groups))", (eid, "Test window", now-60, now))
+        db.commit()
+        ctx, page, zber = open_app(self.browser, self.inst, self.inst.cookie_admin, "sk-SK")
+        try:
+            page.set_viewport_size({"width": 375, "height": 812})
+            button = page.locator('#vent-live [data-vent="' + eid + '"]')
+            button.click(timeout=6000)
+            page.wait_for_selector('#vent-live [data-ignore="false"]', timeout=5000)
+            visit_tab(zber, page, "cidla")
+            page.locator('#vent-settings [data-ignore="false"]').click(timeout=5000)
+            page.wait_for_selector('#vent-settings [data-ignore="true"]', timeout=5000)
+            self.assertIsNone(db.execute("SELECT v FROM state WHERE k=?", ("ignore_open:"+eid,)).fetchone())
+            self.assertEqual(zber.problems, [])
+        finally:
+            ctx.close()
+            db.execute("DELETE FROM contacts WHERE entity_id=?", (eid,))
+            db.execute("DELETE FROM contact_events WHERE entity_id=?", (eid,))
+            db.execute("DELETE FROM state WHERE k=?", ("ignore_open:"+eid,))
+            db.commit()
+            db.close()
+
     def test_valve_controls(self):
         ctx, page, zber = open_app(self.browser, self.inst, self.inst.cookie_admin, "sk-SK")
         try:
