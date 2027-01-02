@@ -2319,6 +2319,8 @@ def main():
         contacts_mqtt.start()
     except Exception:
         traceback.print_exc()
+    import ventilation
+    threading.Thread(target=ventilation.loop, name="ventilation", daemon=True).start()
     threading.Thread(target=temps.temps_loop, name="temps", daemon=True).start()
     try:   # štatistiky (stats.py): chyba importu alebo vlákna nesmie zhodiť agenta
         import stats

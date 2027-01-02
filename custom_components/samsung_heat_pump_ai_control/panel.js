@@ -1,5 +1,5 @@
 import "/samsung_heat_pump_ai_control_vacation.js?v=2.12.0";
-import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.16.0";
+import "/samsung_heat_pump_ai_control_sensor_setup.js?v=2.17.0";
 
 const domain = "samsung_heat_pump_ai_control";
 

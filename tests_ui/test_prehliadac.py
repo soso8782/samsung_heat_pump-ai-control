@@ -402,12 +402,18 @@ class Prehliadac(unittest.TestCase):
                   language: 'sk',
                   callWS: async msg => {
                     if (msg.type.endsWith('/sensor_setup')) {
+                      if (msg.values.action === 'vent_settings') {
+                        window.ventSettings = msg.values;
+                        return {ok:true};
+                      }
                       if (msg.values.action) {
                         window.ventChange = msg.values;
                         window.ignored = msg.values.ignore;
                         return {ok:true};
                       }
-                      return {rooms:[{key:'spalna',name:'Spálňa',temperature:[],windows:['binary_sensor.window']}],
+                      return {rooms:[{key:'spalna',name:'Spálňa',temperature:[],windows:['binary_sensor.window'],
+                          radiator:'climate.bedroom',radiator_configured:true,
+                          airing:{enabled:false,delay:5,resume:0,phase:'idle',...window.ventSettings}}],
                         devices:[],can_replace:true,window_states:{'binary_sensor.window':'on'},
                         ventilation:[{entity_id:'binary_sensor.window',label:'Balkón',state:'on',
                           since:1800000000,open_min:12,ignored:!!window.ignored}]};
@@ -468,6 +474,17 @@ class Prehliadac(unittest.TestCase):
             page.wait_for_selector('[data-ignore="true"]')
             page.evaluate("window.ignored=true; window.dispatchEvent(new Event('focus'))")
             resume.wait_for(timeout=5000)
+            settings = page.locator("heating-sensor-setup .airing")
+            settings.locator("summary").click(timeout=5000)
+            settings.locator("input[name=enabled]").check()
+            self.assertEqual(settings.locator("input[name=delay]").input_value(), "5")
+            self.assertEqual(settings.locator("input[name=resume]").input_value(), "0")
+            settings.locator("[data-save-vent]").click()
+            page.wait_for_function("window.ventSettings?.enabled")
+            self.assertEqual(page.evaluate("window.ventSettings"), {
+                "action": "vent_settings", "room": "spalna", "entity": "climate.bedroom",
+                "enabled": True, "delay": 5, "resume": 0})
+            settings.locator("summary").filter(has_text="Zapnuté").wait_for(timeout=5000)
             self.assertLessEqual(page.evaluate("document.body.scrollWidth"), 360)
             self.assertEqual(errors, [])
         finally:

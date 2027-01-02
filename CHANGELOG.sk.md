@@ -2,6 +2,10 @@
 
 Formát podľa [Keep a Changelog](https://keepachangelog.com/sk/1.1.0/), čísla verzií podľa [Semantic Versioning](https://semver.org/).
 
+## [4.9.0] – 2027-01-02
+
+- Pri vetraní sa dá v oboch paneloch nastaviť zníženie teploty hlavice aj čas po otvorení a zatvorení okna pre každú izbu.
+
 ## [4.8.2] – 2027-01-02
 
 - Zdieľané ignorovanie chybného hlásenia otvoreného okna medzi Kúrením a panelom Home Assistanta (integrácia 2.16.0).

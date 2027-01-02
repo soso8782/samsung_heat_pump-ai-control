@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/1.1.0/), with versions following [Semantic Versioning](https://semver.org/).
 
+## [4.9.0] – 2027-01-02
+
+- Optional per-room window setbacks for radiator valves. Choose the delay after opening and closing in both heating panels.
+
 ## [4.8.2] – 2027-01-02
 
 - Share ignored window readings between the heating app and the Home Assistant sidebar (integration 2.16.0).

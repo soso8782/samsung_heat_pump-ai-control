@@ -31,3 +31,9 @@ V časti **Okamžité ovládanie** zmeníš cieľ a režim. **Nastavenia zariade
 Vyber rozsah automatického nočného útlmu v záložke **Hlavice** alebo v nastaveniach nočného režimu. **Iba hlavice** upraví vybrané radiátory. **Celý dom** upraví iba cieľ domu alebo posun vody podľa regulácie tepelného čerpadla. **Kombinovaný** zachová pôvodné správanie a ovláda oboje.
 
 Použi režim Riadiť a zapni automatický nočný režim. Po zmene rozsahu počas noci regulácia obnoví predchádzajúce hodnoty vyradeného okruhu, ak ich používateľ medzitým nezmenil. Pri vypnutom automatickom režime platí klasický útlm domu. Rozsah neovplyvňuje dovolenku.
+
+## Hlavica pri vetraní
+
+So serverom Kúrenia 4.9.0+ a integráciou 2.17.0+ otvor **Zariadenia → izba → Hlavica pri vetraní**. Priraď hlavicu a zapnutý kontakt. Sledovanie zapni pre každú izbu samostatne. Pri automatickom riadení v zime sa cieľ hlavice zníži na 5 °C štandardne po 5 sekundách od zachytenia otvorenia. Na rýchle hlásenie použi priame MQTT. Čítanie cez HA, sieť a odozva hlavice môžu pridať oneskorenie.
+
+Zatvorenie posledného okna obnoví aktuálny denný alebo nočný cieľ štandardne bez čakania. Oba časy sú nastaviteľné od 0 do 600 sekúnd. Ignorovanie posledného otvoreného kontaktu preskočí čakanie. Ručná zmena cieľa má prednosť. Cieľ 5 °C nepotvrdzuje mechanické zatvorenie ventilu. Ak chceš používať iba kontakty, vypni vlastnú detekciu okna na hlavici.

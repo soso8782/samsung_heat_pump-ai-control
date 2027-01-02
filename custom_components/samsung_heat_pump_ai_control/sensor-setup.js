@@ -1,5 +1,13 @@
 const strings = {
   sk: {
+    valveVent: "Hlavica pri vetraní", automatic: "Pri otvorení znížiť cieľ na 5 °C",
+    delay: "Po otvorení (s)", resumeDelay: "Po zatvorení (s)", apply: "Uložiť vetranie",
+    savedVent: "Nastavenia vetrania uložené.", seconds: "0 až 600 sekúnd. Ignorovanie obnoví cieľ ihneď.",
+    enabledVent: "Zapnuté", disabledVent: "Vypnuté", waiting: "Čakám na uplynutie času",
+    lowering: "Overujem zníženie", low: "Cieľ 5 °C", restoring: "Obnovujem cieľ",
+    manual: "Bez zásahu", retry: "Hlavica nepotvrdila zmenu, opakujem.",
+    criteria: "V zime pri automatickom riadení a hlavici v režime kúrenia. Obnoví sa aktuálny denný alebo nočný cieľ.",
+
     ventilation: "Vetranie", ignore: "Ignorovať do zatvorenia", resume: "Obnoviť sledovanie",
     ignored: "Ignorované", noOpen: "Žiadne hlásené otvorenie.",
     ventHelp: "Ak je okno už zatvorené, môžeš hlásenie ignorovať. Kúrenie a upozornenia ho opäť zohľadnia, keď čidlo nahlási zatvorenie.",
@@ -20,6 +28,14 @@ const strings = {
     unsupported: "Pre priraďovanie zariadení aktualizuj server Kúrenia na verziu 4.3.7 alebo novšiu.",
   },
   en: {
+    valveVent: "Radiator during ventilation", automatic: "Lower the target to 5 °C when open",
+    delay: "After opening (s)", resumeDelay: "After closing (s)", apply: "Save ventilation",
+    savedVent: "Ventilation settings saved.", seconds: "0 to 600 seconds. Ignoring restores the target immediately.",
+    enabledVent: "Enabled", disabledVent: "Disabled", waiting: "Waiting for delay",
+    lowering: "Checking setback", low: "Target 5 °C", restoring: "Restoring target",
+    manual: "No adjustment", retry: "Valve has not confirmed the change. Retrying.",
+    criteria: "In winter with automatic control and the valve in heat mode. Restores the applicable day or night target.",
+
     ventilation: "Ventilation", ignore: "Ignore until closed", resume: "Resume monitoring",
     ignored: "Ignored", noOpen: "No openings reported.",
     ventHelp: "If the window is already closed, ignore its reading until the sensor reports closed. Heating and alerts will then resume using it.",
@@ -78,13 +94,13 @@ class HeatingSensorSetup extends HTMLElement {
   }
 
   async syncAssignments() {
-    if (!this.data || this.edit || this.busy || this.syncing || document.hidden || !this.getClientRects().length ||
+    if (!this.data || this.edit || this.shadowRoot.querySelector("details[open]") || this.busy || this.syncing || document.hidden || !this.getClientRects().length ||
         this.shadowRoot.activeElement?.matches("input, select, button")) return;
     this.syncing = true;
     const previous = this.data;
     try {
       const current = await this.request({view: "assignments"});
-      if (!Array.isArray(current.rooms) || this.data !== previous || this.edit || this.busy ||
+      if (!Array.isArray(current.rooms) || this.data !== previous || this.edit || this.shadowRoot.querySelector("details[open]") || this.busy ||
           this.shadowRoot.activeElement?.matches("input, select, button")) return;
       if (JSON.stringify(previous.rooms) === JSON.stringify(current.rooms) &&
           previous.restart_required === current.restart_required && previous.can_prioritize === current.can_prioritize &&
@@ -104,7 +120,8 @@ class HeatingSensorSetup extends HTMLElement {
     this.busy = true;
     const l = this.labels;
     const vent = body?.action === "ignore_window";
-    const quick = vent || body?.prioritize;
+    const settings = body?.action === "vent_settings";
+    const quick = vent || settings || body?.prioritize;
     this.message = l.loading;
     this.render();
     try {
@@ -116,7 +133,7 @@ class HeatingSensorSetup extends HTMLElement {
           this.data = null;
           return;
         }
-        this.message = vent ? l.ventSaved : result.reference ? l.reference : l.saved;
+        this.message = settings ? l.savedVent : vent ? l.ventSaved : result.reference ? l.reference : l.saved;
       } else {
         this.message = "";
       }
@@ -166,6 +183,22 @@ class HeatingSensorSetup extends HTMLElement {
       }).join("")}</ul></article>`;
   }
 
+  valveVent(room) {
+    const v = room.airing, l = this.labels;
+    if (!v) return "";
+    const status = v.error ? l.retry : l[v.phase] || (v.enabled ? l.enabledVent : l.disabledVent);
+    return `<details class="airing" data-air-room="${esc(room.key)}" data-entity="${esc(room.radiator)}">
+      <summary>${esc(l.valveVent)} · ${esc(status)}${v.enabled ? " · " + Number(v.delay) + " s / " + Number(v.resume) + " s" : ""}</summary>
+      <fieldset ${this.busy || this.edit ? "disabled" : ""}>
+        <label class="enable"><input type="checkbox" name="enabled" ${v.enabled ? "checked" : ""}>${esc(l.automatic)}</label>
+        <small>${esc(l.criteria)}</small>
+        <div class="times">${["delay","resume"].map(k => `<label>${esc(k === "delay" ? l.delay : l.resumeDelay)}
+          <input type="number" name="${k}" min="0" max="600" step="1" required value="${Number(v[k])}"></label>`).join("")}</div>
+        <small>${esc(l.seconds)}</small>
+        <button type="button" class="primary" data-save-vent>${esc(l.apply)}</button>
+      </fieldset></details>`;
+  }
+
   roomCard(room, catalog) {
     const l = this.labels;
     const radiator = room.radiator && (room.radiator_configured || catalog.has(room.radiator) || !this.data.can_replace)
@@ -193,7 +226,8 @@ class HeatingSensorSetup extends HTMLElement {
                 aria-label="${esc(l.change + " " + (item?.name || id))}" ${this.busy || !this.data.can_replace ? "disabled" : ""}>${esc(l.change)}</button></div></li>`;
           }).join("")}</ul>` : `<p class="muted">${esc(l.none)}</p>`}
           ${edit ? this.editor(edit, catalog) : ""}</div>`;
-      }).join("")}</article>`;
+      }).join("")}
+      ${(radiator.length && room.windows.length) || room.airing?.enabled ? this.valveVent(room) : ""}</article>`;
   }
 
   editor(edit, catalog) {
@@ -236,6 +270,11 @@ class HeatingSensorSetup extends HTMLElement {
       .primary{background:var(--primary-color,var(--copper,#08749c));color:var(--text-primary-color,var(--on-copper,#fff));border:none}
       .actions{justify-content:flex-start;margin:8px 0} form{padding:10px 0 0} fieldset{margin:0;padding:0;border:0;min-width:0}
       .notice{margin:8px 0}
+      .airing{margin-top:10px;padding:10px;border:1px solid var(--divider-color,var(--line,#71869a44));border-radius:12px}
+      .airing summary{cursor:pointer;font-weight:600;line-height:1.55}.airing fieldset{margin-top:12px}
+      .airing .enable{display:flex;align-items:center;gap:8px}.enable input{width:auto}
+      .times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+      .airing button{margin-top:12px;width:100%;min-height:44px}
       .ventilation{margin:10px 0}.ventilation li{flex-wrap:wrap}.ventilation button{min-height:44px;white-space:normal}
       .ventilation li div{overflow-wrap:anywhere}
       </style><div class="bar"><h3>${esc(l.title)}</h3>
@@ -246,6 +285,12 @@ class HeatingSensorSetup extends HTMLElement {
       ${this.ventilation()}
       <div class="rooms">${(this.data?.rooms || []).map(room => this.roomCard(room, catalog)).join("")}</div>`;
     root.querySelector("#load").onclick = () => this.operate();
+    root.querySelectorAll("[data-save-vent]").forEach(button => button.onclick = () => {
+      const row = button.closest("details"), input = k => row.querySelector('[name="' + k + '"]');
+      if (!input("delay").reportValidity() || !input("resume").reportValidity()) return;
+      this.operate({action:"vent_settings", room:row.dataset.airRoom, entity:row.dataset.entity,
+        enabled:input("enabled").checked, delay:input("delay").valueAsNumber, resume:input("resume").valueAsNumber});
+    });
     root.querySelectorAll("[data-vent]").forEach(button => button.onclick = () => {
       this.operate({action: "ignore_window", entity_id: button.dataset.vent,
         since: Number(button.dataset.since), ignore: button.dataset.ignore === "true"});

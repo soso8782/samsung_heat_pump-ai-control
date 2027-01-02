@@ -6,6 +6,7 @@ from threading import Lock
 import contacts
 import profil
 import radiatory
+import ventilation as airing
 import room_feed
 from common import S, adb, load_cfg, save_cfg
 from i18n import tr
@@ -79,12 +80,20 @@ def assignments(cfg):
                   radiator=rad.get(r["kluc"], ""), radiator_configured=bool(cfg.get("RADIATOR_" + r["kluc"].upper())),
                   windows=windows.get(r["kluc"], []))
              for r in profile["izby"]]
+    with closing(adb(cfg)) as db:
+        for room in rooms:
+            room["airing"] = airing.settings(db, room["key"], room["radiator"])
     active = ventilation(ungrouped + [d for g in groups for d in g["sensors"]])
     return {"rooms": rooms, "window_states": window_states, "ventilation": active,
             "can_replace": True, "can_prioritize": True, "restart_required": profil.esp_s(profile) != S}
 
 
 def assign(cfg, body, lang):
+    if body.get("action") == "vent_settings":
+        with closing(adb(cfg)) as db:
+            if not airing.configure(cfg, db, body):
+                return 400, {"error": tr("srv.sensor_setup.invalid", lang)}
+        return 200, {"ok": True}
     if body.get("action") == "ignore_window":
         with closing(adb(cfg)) as db:
             if not contacts.ignore_open(db, body.get("entity_id"), body.get("since"), body.get("ignore")):

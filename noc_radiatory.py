@@ -200,6 +200,9 @@ def tick(cfg, c, now, active, u):
         return
 
     for room, entity in entities.items():
+        airing = json.loads(get_state(c, "vent_live:" + room, "{}"))
+        if airing.get("entity") == entity and "original" in airing:
+            continue  # The ventilation controller restores the applicable schedule.
         entry = state["rooms"].get(room)
         if not isinstance(entry, dict):
             entry = {}

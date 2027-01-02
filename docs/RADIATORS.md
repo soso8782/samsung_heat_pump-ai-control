@@ -39,3 +39,9 @@ Use **Live controls** for temperature and mode. **Device settings** shows suppor
 Choose the automatic night schedule scope in **Radiator valves** or night settings. **Valves only** changes selected radiator targets. **Whole house** adjusts only the house target or heating water offset, depending on heat pump regulation. **Combined** preserves the previous behavior and controls both.
 
 Select Control and enable the automatic night schedule. Switching during the night restores the previous settings for controls leaving the schedule, unless changed manually. With automatic scheduling unchecked, the classic house setback applies. Vacation mode is independent.
+
+## Radiators during ventilation
+
+With heating server 4.9.0+ and integration 2.17.0+, open **Devices → room → Radiator during ventilation**. Assign a valve and an enabled contact first. Enable the rule for each room you want to control. In winter automatic control, an open contact lowers the heating target to 5 °C after 5 seconds by default. The timer starts when the controller sees the opening. Use direct MQTT for fast reporting. HA polling, network and valve response can add delay.
+
+Closing the last window restores the applicable day or night target with no default delay. Both delays are adjustable from 0 to 600 seconds. Ignoring the last open contact bypasses the closing delay. Manual target changes take priority. A 5 °C target does not verify physical valve closure. Disable the valve’s own window detection if you want to use only contact sensors.

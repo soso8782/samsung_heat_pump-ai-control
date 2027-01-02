@@ -506,6 +506,20 @@ def tick(cfg, c, now=None):
         return _tick(cfg, c, now)
 
 
+def night_enabled(nm, cu):
+    import profil
+    return (nm == "control" and cu["sleep_auto"] and
+            profil.load()["zariadenie"]["kurenie"] == "radiatory")
+
+
+def night_active(cfg, c, now, cu):
+    enabled = night_enabled(mode(c), cu)
+    return (enabled and sleep_window(cu, now) and not load_away(c)
+              and not is_dry(cfg) and not abtest.active(c)
+              and get_state(c, "mode", "advise") != "off"
+              and get_state(c, "season", "zima") == "zima")
+
+
 def _tick(cfg, c, now=None):
     """Jeden krok (strážca, každú minútu). Vracia krátky popis pre log a testy."""
     now = int(now or time.time())
@@ -521,13 +535,8 @@ def _tick(cfg, c, now=None):
     import noc_voda
     cu = load_cfg(c)
     run = load_run(c)
-    import profil
-    enabled = (nm == "control" and cu["sleep_auto"] and
-               profil.load()["zariadenie"]["kurenie"] == "radiatory")
-    active = (enabled and sleep_window(cu, now) and not load_away(c)
-              and not is_dry(cfg) and not abtest.active(c)
-              and get_state(c, "mode", "advise") != "off"
-              and get_state(c, "season", "zima") == "zima")
+    enabled = night_enabled(nm, cu)
+    active = night_active(cfg, c, now, cu)
     house_active = active and cu["night_scope"] != "valves"
     # Always tick both controllers so a mid-night change restores owned values.
     _radiatory_tick(cfg, c, now, active and cu["night_scope"] != "house")
